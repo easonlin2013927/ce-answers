@@ -1,6 +1,6 @@
 {
   "name": "ce-answers",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "用一道快捷鍵，理解螢幕上的題目。",
   "author": "easonlin2013927",
@@ -16,7 +16,7 @@
     "dist:win": "npm run build && npm run icons && electron-builder --win nsis --x64 --publish never",
     "pack:win": "npm run build && npm run icons && electron-builder --win --dir --x64"
   },
-  "dependencies": {
+  "dependencies": {"electron-updater": "^6.8.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "lucide-react": "^0.468.0"

@@ -6,6 +6,9 @@ const { verifiedModels } = require('./model-verification.cjs');
 const { ShortcutManager } = require('./shortcut.cjs');
 const { TrayActivity, makeSpinnerFrames } = require('./tray-activity.cjs');
 let activity;
+let updates,modelJob=false;
+const { UpdateController }=require('./updates.cjs');
+const { openModelProgress }=require('./model-progress.cjs');
 let win, tray, store, shortcuts, busy = false, paused = false, quitting = false, lastAnswer = '';
 const appId = 'com.ceanswers.desktop';
 app.setAppUserModelId(appId);
@@ -16,6 +19,8 @@ app.whenReady().then(() => {
   store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), safeStorage);
   shortcuts = new ShortcutManager(globalShortcut, () => solve());
   createWindow();
+  const { autoUpdater }=require('electron-updater');
+  updates=new UpdateController(autoUpdater,app.isPackaged,state=>{if(!win.isDestroyed())win.webContents.send('ce:update',state);},()=>{quitting=true;});
   const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=') : icon);
   tray.setToolTip('ce-answers');
@@ -26,14 +31,28 @@ app.whenReady().then(() => {
   ipcMain.handle('ce:call', async (event, method, input) => {
     if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
     try {
-      if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), lastAnswer } };
+      if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), lastAnswer, appVersion:app.getVersion() } };
+      if (method === 'getUpdateState') return {ok:true,data:updates.state};
+      if (method === 'checkUpdates') return {ok:true,data:await updates.check()};
+      if (method === 'downloadUpdate') return {ok:true,data:await updates.download()};
+      if (method === 'installUpdate') {if(busy || modelJob)throw new Error('請等待目前的解題或模型驗證完成再安裝。');updates.install();return {ok:true};}
       if (method === 'saveSettings') {
         const result = shortcuts.change(input.shortcut, () => store.save(input));
         app.setLoginItemSettings({ openAtLogin: result.autoLaunch });
         return { ok: true, data: result };
       }
       if (method === 'checkShortcut') return { ok: true, data: shortcuts.check(input) };
-      if (method === 'listModels') return { ok: true, data: await verifiedModels({ provider: input.provider, key: input.apiKey?.trim() || store.getKey(input.provider) }) };
+      if (method === 'listModels') {
+        if(modelJob)throw new Error('模型驗證正在進行中。');
+        modelJob=true;let progress;
+        try {
+          progress=openModelProgress(win);
+          const result=await verifiedModels({provider:input.provider,key:input.apiKey?.trim() || store.getKey(input.provider)},undefined,{onProgress:state=>progress.send(state)});
+          progress.finish({stage:'驗證完成',message:`已測試 ${result.tested} / ${result.total} 個候選模型，${result.models.length} 個通過。${result.limited ? '其餘模型未測試。' : ''}`});
+          return {ok:true,data:result};
+        } catch(error){progress?.finish({stage:'驗證失敗',message:error.message});throw error;}
+        finally{modelJob=false;}
+      }
       if (method === 'testConnection') { await testConnection({ provider: input.provider, model: input.model, key: input.apiKey?.trim() || store.getKey(input.provider) }); return { ok: true }; }
       if (method === 'solve') { void solve(); return { ok: true }; }
       if (method === 'testNotification') { notify('ce-answers 通知測試', '通知正常。按 Ctrl+Enter 即可開始解題。'); return { ok: true }; }

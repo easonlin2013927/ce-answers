@@ -37,6 +37,24 @@ app.whenReady().then(async () => {
       return select && select.disabled && select.options.length === 0;
     })()`);
     if (!emptyModels) throw new Error('Model list must be empty before fetching, even with a default or saved model');
+    await win.webContents.executeJavaScript(`(async()=>{
+      const settings=(await window.ce.call('getSettings')).data;
+      const result=await window.ce.call('saveSettings',{...settings,apiKey:'ci-only-placeholder',consent:true,setupComplete:true});
+      if(!result.ok)throw new Error('Cannot persist setup completion');
+    })()`);
+    await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload();});
+    await new Promise(resolve=>setTimeout(resolve,700));
+    const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && document.body.innerText.includes('檢查更新')`);
+    if(!completedSetup)throw new Error('Completed setup navigation or update panel missing');
+    const {openModelProgress}=require('../electron/model-progress.cjs');
+    const progress=openModelProgress(win);
+    const child=BrowserWindow.getAllWindows().find(w=>w!==win);
+    if(child.webContents.isLoading())await new Promise(resolve=>child.webContents.once('did-finish-load',resolve));
+    progress.send({stage:'驗證模型',completed:2,total:4,passed:1});
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const progressUI=await child.webContents.executeJavaScript(`document.getElementById('bar').value===2 && document.getElementById('bar').max===4 && document.getElementById('stage').textContent==='驗證模型'`);
+    if(!progressUI)throw new Error('Model progress window does not reflect actual counts');
+    progress.finish({stage:'驗證完成'});child.close();
     fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
     console.log('Desktop smoke passed: wizard, settings, isolated renderer and safe bridge.');
     clearTimeout(timeout); app.exit(0);

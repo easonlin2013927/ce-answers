@@ -8,6 +8,11 @@ files:
   - build/icon.png
   - package.json
 asar: true
+publish:
+  provider: github
+  owner: easonlin2013927
+  repo: ce-answers
+  releaseType: release
 win:
   target: nsis
   signAndEditExecutable: false

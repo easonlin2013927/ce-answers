@@ -10,16 +10,22 @@ const image=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',
 
 async function verifiedModels(input, fetchImpl = fetch, options = {}) {
   const timeoutMs=options.timeoutMs || 20000, deadline=Date.now()+timeoutMs;
+  const progress=options.onProgress || (()=>{});
+  progress({stage:'取得模型清單',completed:0,total:0,passed:0});
   const candidates=await listModels(input,fetchImpl,{timeoutMs:Math.min(8000,timeoutMs)});
   const queue=candidates.slice(0,options.maxModels || 12);
-  const success=new Set(); let cursor=0, tested=0;
+  const success=new Set(); let cursor=0, tested=0,completed=0;
+  progress({stage:'開始圖片驗證',completed,total:queue.length,passed:0});
   async function worker() {
     while(cursor<queue.length && Date.now()<deadline) {
       const model=queue[cursor++]; tested++;
+      progress({stage:'傳送圖片並等待模型回覆',completed,total:queue.length,passed:success.size,model:model.id});
       try {
         await probeImage({...input,model:model.id,image,mimeType:'image/png'},fetchImpl,Math.max(1,Math.min(options.probeTimeoutMs || 6000,deadline-Date.now())));
         if(Date.now()<=deadline) success.add(model.id);
       } catch { /* Failed and timed-out models are never selectable. */ }
+      completed++;
+      progress({stage:'驗證模型',completed,total:queue.length,passed:success.size});
     }
   }
   await Promise.all(Array.from({length:Math.min(3,queue.length)},worker));

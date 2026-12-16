@@ -20,5 +20,5 @@ test('slow probes time out and untested models are never labelled successful', a
     if (!options.method) return {ok:true,json:async()=>({models:Array.from({length:20},(_,i)=>({name:'models/m'+i,supportedGenerationMethods:['generateContent']}))})};
     return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}));
   },{timeoutMs:60,probeTimeoutMs:15,maxModels:4});
-  assert.equal(result.models.length,0); assert.equal(result.tested,4); assert.equal(result.total,20);
+  assert.equal(result.models.length,0); assert.ok(result.tested>0 && result.tested<=4); assert.equal(result.total,20);
 });

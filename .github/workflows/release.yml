@@ -9,6 +9,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      GIT_DEFAULT_HASH: sha256
     steps:
       - name: Initialize SHA-256 repository
         run: git init --object-format=sha256 .

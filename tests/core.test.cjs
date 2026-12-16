@@ -1,0 +1,86 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { answerImage, testConnection } = require('../electron/providers.cjs');
+const { SettingsStore, validateSettings, DEFAULTS } = require('../electron/settings.cjs');
+const input = { provider: 'openai', model: 'test-model', key: 'secret-key', image: 'aW1hZ2U=' };
+const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+
+test('OpenAI sends screenshot to Responses API and extracts text', async () => {
+  const result = await answerImage(input, async (url, options) => {
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(options.headers.Authorization, 'Bearer secret-key');
+    const body = JSON.parse(options.body);
+    assert.equal(body.input[0].content[1].image_url, 'data:image/jpeg;base64,aW1hZ2U=');
+    return response({ output: [{ content: [{ type: 'output_text', text: '答案：B' }] }] });
+  });
+  assert.equal(result, '答案：B');
+});
+test('Gemini sends inline image without putting key in URL', async () => {
+  assert.equal(await answerImage({ ...input, provider: 'gemini' }, async (url, options) => {
+    assert.ok(!url.includes(input.key));
+    assert.equal(options.headers['x-goog-api-key'], input.key);
+    assert.equal(JSON.parse(options.body).contents[0].parts[1].inline_data.data, input.image);
+    return response({ candidates: [{ content: { parts: [{ text: '答案：42' }] } }] });
+  }), '答案：42');
+});
+test('Claude sends a base64 image and combines text blocks', async () => {
+  assert.equal(await answerImage({ ...input, provider: 'claude' }, async (url, options) => {
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    assert.equal(JSON.parse(options.body).messages[0].content[1].source.media_type, 'image/jpeg');
+    return response({ content: [{ type: 'text', text: '答案：A' }, { type: 'text', text: '原因' }] });
+  }), '答案：A\n原因');
+});
+test('untrusted provider errors never expose keys or response bodies', async () => {
+  for (const [status, pattern] of [[401, /API key/], [429, /額度|頻率/], [500, /供應商/]]) {
+    await assert.rejects(answerImage(input, async () => response({ error: input.key }, status)), error => {
+      assert.match(error.message, pattern);
+      return !error.message.includes(input.key);
+    });
+  }
+  await assert.rejects(answerImage(input, async () => { throw new Error('network secret-key'); }), /網路/);
+});
+test('empty answers and refusal are surfaced rather than reported as success', async () => {
+  await assert.rejects(answerImage(input, async () => response({ output: [] })), /沒有回傳/);
+  await assert.rejects(answerImage({ ...input, provider: 'wrong' }), /供應商/);
+});
+test('test connection never sends a screenshot', async () => {
+  assert.equal(await testConnection(input, async (url, options) => {
+    assert.ok(!options.body.includes('image/jpeg'));
+    return response({ output: [{ content: [{ type: 'output_text', text: 'OK' }] }] });
+  }), true);
+});
+test('settings reject malformed and unsafe values', () => {
+  assert.equal(validateSettings(DEFAULTS).shortcut, 'Control+Enter');
+  for (const patch of [{ consent: 'true' }, { provider: 'wrong' }, { model: '../bad' }, { shortcut: 'Enter' }, { autoLaunch: 1 }]) {
+    assert.throws(() => validateSettings({ ...DEFAULTS, ...patch }));
+  }
+});
+test('settings encrypt per-provider keys and omit all secrets from public state', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ce-answers-test-'));
+  const crypto = { isEncryptionAvailable: () => true, encryptString: value => Buffer.from('encrypted:' + value), decryptString: value => value.toString().slice(10) };
+  try {
+    const file = path.join(dir, 'settings.json');
+    const store = new SettingsStore(file, crypto);
+    store.save({ ...DEFAULTS, apiKey: input.key });
+    assert.equal(store.getKey('openai'), input.key);
+    assert.equal(store.getPublic().hasKey, true);
+    assert.ok(!JSON.stringify(store.getPublic()).includes(input.key));
+    assert.ok(!fs.readFileSync(file, 'utf8').includes(input.key));
+    store.save({ ...DEFAULTS, provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'second-key' });
+    const reopened = new SettingsStore(file, crypto);
+    assert.equal(reopened.getKey('openai'), input.key);
+    assert.equal(reopened.getKey('gemini'), 'second-key');
+    assert.equal(reopened.getPublic().consent, false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('unavailable encryption fails closed and unsuccessful writes keep old settings', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ce-answers-test-'));
+  try {
+    const store = new SettingsStore(path.join(dir, 'settings.json'), { isEncryptionAvailable: () => false });
+    assert.throws(() => store.save({ ...DEFAULTS, apiKey: 'test' }), /加密/);
+    assert.equal(store.getPublic().hasKey, false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -1,0 +1,37 @@
+# ce-answers
+
+Windows 桌面 AI 解題助手。按 **Ctrl+Enter** 擷取滑鼠所在的螢幕，使用自己的 AI API key 取得答案，並接收 Windows 通知。
+
+## 第一版
+
+- 三步設定精靈：自訂快捷鍵、AI 供應商與金鑰、操作與資料傳送教學。
+- OpenAI Responses、Google Gemini、Anthropic Claude 圖片輸入，可自訂模型。
+- Windows 加密保存憑證、系統匣常駐、暫停快捷鍵、開機啟動選項。
+- 繁體中文深色介面、動畫及減少動畫偏好。完整答案只保留在記憶體。
+
+## 下載與安裝
+
+前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.0`，解壓縮並執行 `ce-answers-Setup-0.1.0.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
+
+支援 Windows 10/11 x64。安裝後開啟設定精靈，選擇快捷鍵、填入支援圖片模型的 API key，完成資料傳送說明。關閉視窗會繼續常駐，可從系統匣結束程式。通知被勿擾模式隱藏時，可打開「本次答案」。
+
+截圖可能含有螢幕上的其他資料，僅在按鍵時擷取並直接傳送所選供應商。不持續錄影、不儲存截圖、不經本專案伺服器；供應商依其資料政策處理請求。API 用量由供應商收費，通常與聊天訂閱分開。AI 答案可能有誤。
+
+## 開發
+
+需要 Node.js 22+。在 Windows 執行：
+
+```sh
+npm install
+npm test
+npm run dev
+npm run dist:win
+```
+
+安裝程式輸出至 `release/`。第一次安裝依賴和打包需能連線 npm、Electron 與 electron-builder 下載站。`npm run build` 執行 TypeScript 檢查與正式介面建置。原生擷取及通知須在 Windows 桌面環境驗證；真實 AI 測試需自行提供金鑰。
+
+設定儲存在 Electron `userData/settings.json`，key 經 Windows DPAPI 加密，無法解密時須重新輸入。不要將個人設定或金鑰提交到版本控制。
+
+## 架構
+
+`electron/main.cjs` 管理作業系統整合；`providers.cjs` 管理官方 API；`settings.cjs` 管理加密與原子寫入；`src/` 為 sandbox 內的 React 介面。設定頁不取得已保存的明文 key。IPC 限定主視窗及允許的方法，禁止外部導覽。

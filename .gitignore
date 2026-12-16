@@ -1,8 +1,10 @@
 node_modules/
 dist/
 release/
-build/*.png
 build/*.ico
-.local/
+build/*.png
 .env*
+!.env.example
 *.log
+.DS_Store
+.local/

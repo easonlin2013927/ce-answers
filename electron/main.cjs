@@ -1,0 +1,71 @@
+const { app, BrowserWindow, ipcMain, desktopCapturer, screen, globalShortcut, safeStorage, Tray, Menu, Notification, nativeImage } = require('electron');
+const path = require('node:path');
+const { SettingsStore } = require('./settings.cjs');
+const { answerImage, testConnection } = require('./providers.cjs');
+const { ShortcutManager } = require('./shortcut.cjs');
+let win, tray, store, shortcuts, busy = false, paused = false, quitting = false, lastAnswer = '';
+const appId = 'com.ceanswers.desktop';
+app.setAppUserModelId(appId);
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+app.on('second-instance', () => show());
+app.whenReady().then(() => {
+  store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), safeStorage);
+  shortcuts = new ShortcutManager(globalShortcut, () => solve());
+  createWindow();
+  const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'));
+  tray = new Tray(icon.isEmpty() ? nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=') : icon);
+  tray.setToolTip('ce-answers');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: '開啟 ce-answers', click: show }, { label: '暫停快捷鍵', type: 'checkbox', click: item => { paused = item.checked; } }, { type: 'separator' }, { label: '結束', click: () => { quitting = true; app.quit(); } }]));
+  tray.on('double-click', show);
+  try { shortcuts.change(store.settings.shortcut, () => {}); } catch { store.warning = '快捷鍵已被占用，請在設定中更換。'; }
+  ipcMain.handle('ce:call', async (event, method, input) => {
+    if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
+    try {
+      if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), lastAnswer } };
+      if (method === 'saveSettings') {
+        const result = shortcuts.change(input.shortcut, () => store.save(input));
+        app.setLoginItemSettings({ openAtLogin: result.autoLaunch });
+        return { ok: true, data: result };
+      }
+      if (method === 'checkShortcut') return { ok: true, data: shortcuts.check(input) };
+      if (method === 'testConnection') { await testConnection({ provider: input.provider, model: input.model, key: input.apiKey?.trim() || store.getKey(input.provider) }); return { ok: true }; }
+      if (method === 'solve') { void solve(); return { ok: true }; }
+      if (method === 'testNotification') { notify('ce-answers 通知測試', '通知正常。按 Ctrl+Enter 即可開始解題。'); return { ok: true }; }
+      return { ok: false, error: '不支援的操作。' };
+    } catch (error) { return { ok: false, error: error.message }; }
+  });
+});
+}
+function createWindow() {
+  win = new BrowserWindow({ width: 1080, height: 780, minWidth: 800, minHeight: 650, title: 'ce-answers設定精靈', backgroundColor: '#0b1118', autoHideMenuBar: true, icon: path.join(__dirname, '../build/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.loadFile(path.join(__dirname, '../dist/index.html'));
+  win.on('close', event => { if (!quitting) { event.preventDefault(); win.hide(); } });
+}
+function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { text: lastAnswer }); } }
+function notify(title, body) {
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title, body: body.slice(0, 220), silent: true });
+  notification.on('click', show); notification.show();
+}
+async function solve() {
+  if (busy || paused) return;
+  if (!store.settings.setupComplete || !store.settings.consent) { show(); return; }
+  busy = true;
+  win?.webContents.send('ce:answer', { busy: true });
+  try {
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 2560, height: 1440 } });
+    const source = sources.find(s => s.display_id === String(display.id)) || (sources.length === 1 ? sources[0] : null);
+    if (!source || source.thumbnail.isEmpty()) throw new Error('無法擷取此螢幕，請重新開啟程式後重試。');
+    lastAnswer = await answerImage({ ...store.settings, key: store.getKey(store.settings.provider), image: source.thumbnail.toJPEG(85).toString('base64') });
+    win?.webContents.send('ce:answer', { text: lastAnswer });
+    notify('ce-answers · 答案已準備好', lastAnswer);
+  } catch (error) { win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
+  finally { busy = false; win?.webContents.send('ce:answer', { busy: false }); }
+}
+app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', () => {});

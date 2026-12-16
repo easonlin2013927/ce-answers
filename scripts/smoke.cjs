@@ -1,0 +1,34 @@
+// Run with Electron, on an isolated CI Windows desktop. No API calls or screen upload.
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+app.setPath('userData', path.join(app.getPath('temp'), `ce-answers-smoke-${Date.now()}`));
+require('../electron/main.cjs');
+const timeout = setTimeout(() => { console.error('Desktop smoke test timed out'); app.exit(1); }, 30000);
+app.whenReady().then(async () => {
+  try {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) throw new Error('No desktop window');
+    if (win.webContents.isLoading()) await new Promise(resolve => win.webContents.once('did-finish-load', resolve));
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const state = await win.webContents.executeJavaScript(`(async () => {
+      if (typeof require !== 'undefined') throw new Error('Node exposed to renderer');
+      if (!window.ce) throw new Error('Preload bridge missing');
+      const result = await window.ce.call('getSettings');
+      if (!result.ok || result.data.shortcut !== 'Control+Enter') throw new Error('Settings bridge failed');
+      if ('keys' in result.data || 'apiKey' in result.data) throw new Error('Secrets exposed');
+      if (!document.body.innerText.includes('讓答案，近在指尖')) throw new Error('Wizard missing');
+      return true;
+    })()`);
+    if (!state) throw new Error('Desktop check failed');
+    fs.mkdirSync('release/screenshots', { recursive: true });
+    fs.writeFileSync('release/screenshots/setup.png', (await win.webContents.capturePage()).toPNG());
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b => b.textContent.includes('偏好設定')).click()`);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const settings = await win.webContents.executeJavaScript(`document.body.innerText.includes('選擇你的 AI 搭檔') && document.body.innerText.includes('登入 Windows')`);
+    if (!settings) throw new Error('Settings page missing');
+    fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
+    console.log('Desktop smoke passed: wizard, settings, isolated renderer and safe bridge.');
+    clearTimeout(timeout); app.exit(0);
+  } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1); }
+});

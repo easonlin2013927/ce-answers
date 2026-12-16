@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "icons": "node scripts/icons.cjs",
-    "dist:win": "npm run build && npm run icons && electron-builder --win nsis --x64",
+    "dist:win": "npm run build && npm run icons && electron-builder --win nsis --x64 --publish never",
     "pack:win": "npm run build && npm run icons && electron-builder --win --dir --x64"
   },
   "dependencies": {

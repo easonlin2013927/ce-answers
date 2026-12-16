@@ -11,6 +11,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,7 +35,8 @@ jobs:
         run: |
           gh release view v0.1.0 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.0 · Windows" --notes "First Windows preview. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
+            gh release create v0.1.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.0 繚 Windows" --notes "First Windows preview. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           gh release upload v0.1.0 release/*.exe --repo "${{ github.repository }}" --clobber
+

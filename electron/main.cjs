@@ -71,7 +71,7 @@ function createWindow() {
 function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { text: lastAnswer }); } }
 function notify(title, body) {
   if (!Notification.isSupported()) return;
-  const notification = new Notification({ title, body: body.slice(0, 220), silent: true });
+  const notification = new Notification({ icon: path.join(__dirname, '../build/icon.png'), title, body: body.slice(0, 220), silent: true });
   notification.on('click', show); notification.show();
 }
 async function solve() {

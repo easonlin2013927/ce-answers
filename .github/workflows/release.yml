@@ -29,7 +29,7 @@ jobs:
         run: npx electron scripts/smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ce-answers-windows-v0.1.6
+          name: ce-answers-windows-v0.1.7
           path: |
             release/*.exe
             release/*.blockmap
@@ -42,9 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.1.6 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.1.7 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.6 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.6 · Windows" --notes "Manual updates, completed-setup navigation and real model verification progress. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
+            gh release create v0.1.7 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.7 · Windows" --notes "Dedicated updates page and new mint geometric ce-answers visual identity. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload v0.1.6 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber
+          gh release upload v0.1.7 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber

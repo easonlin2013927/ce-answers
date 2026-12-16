@@ -1,8 +1,9 @@
-const fs = require('node:fs');
-const zlib = require('node:zlib');
-function crc(buf) { let n=0xffffffff; for(const byte of buf){n^=byte;for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);}return(n^0xffffffff)>>>0; }
+// The editable SVG and these raster primitives share the same 512-unit geometry.
+const fs=require('node:fs'),zlib=require('node:zlib');
+function crc(buf){let n=0xffffffff;for(const b of buf){n^=b;for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);}return(n^0xffffffff)>>>0;}
 function chunk(type,data){const t=Buffer.from(type),len=Buffer.alloc(4),sum=Buffer.alloc(4);len.writeUInt32BE(data.length);sum.writeUInt32BE(crc(Buffer.concat([t,data])));return Buffer.concat([len,t,data,sum]);}
-const size=256, pixels=Buffer.alloc((size*4+1)*size);
-for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*(size*4+1)+1+x*4;const bolt=(y<133?x>120-y*.25&&x<184-y*.3:x>168-y*.3&&x<211-y*.4);pixels.set(bolt?[15,44,36,255]:[128,230,194,255],i);}
-const header=Buffer.alloc(13);header.writeUInt32BE(size);header.writeUInt32BE(size,4);header[8]=8;header[9]=6;
-fs.mkdirSync('build',{recursive:true});fs.writeFileSync('build/icon.png',Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]));
+function rounded(x,y,left,top,width,height,radius){const dx=Math.max(left+radius-x,0,x-(left+width-radius)),dy=Math.max(top+radius-y,0,y-(top+height-radius));return x>=left && x<=left+width && y>=top && y<=top+height && dx*dx+dy*dy<=radius*radius;}
+function segment(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)<=16;}
+function color(x,y){if(!rounded(x,y,0,0,512,512,112))return[0,0,0,0];const bg=[16,40,32,255],mint=[128,229,192,255];const bubble=rounded(x,y,108,120,296,244,64)||(x>=108&&x<=208&&y>=300+(x-108)*.4&&y<=406-(x-108)*.66);if(segment(x,y,196,248,244,296)||segment(x,y,244,296,328,204))return bg;return bubble?mint:bg;}
+function png(size){const pixels=Buffer.alloc(size*(size*4+1));for(let y=0;y<size;y++)for(let x=0;x<size;x++){const sums=[0,0,0,0];for(let sy=0;sy<4;sy++)for(let sx=0;sx<4;sx++){const c=color((x+(sx+.5)/4)*512/size,(y+(sy+.5)/4)*512/size);for(let i=0;i<4;i++)sums[i]+=c[i];}pixels.set(sums.map(n=>Math.round(n/16)),y*(size*4+1)+1+x*4);}const head=Buffer.alloc(13);head.writeUInt32BE(size);head.writeUInt32BE(size,4);head[8]=8;head[9]=6;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);}
+const sizes=[16,24,32,48,64,128,256],images=sizes.map(png),header=Buffer.alloc(6);header.writeUInt16LE(1,2);header.writeUInt16LE(images.length,4);let offset=6+16*images.length;const entries=images.map((image,i)=>{const e=Buffer.alloc(16);e[0]=e[1]=sizes[i]===256?0:sizes[i];e.writeUInt16LE(1,4);e.writeUInt16LE(32,6);e.writeUInt32LE(image.length,8);e.writeUInt32LE(offset,12);offset+=image.length;return e;});fs.mkdirSync('build',{recursive:true});fs.writeFileSync('build/icon.png',images.at(-1));fs.writeFileSync('build/icon.ico',Buffer.concat([header,...entries,...images]));

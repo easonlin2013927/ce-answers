@@ -44,8 +44,13 @@ app.whenReady().then(async () => {
     })()`);
     await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload();});
     await new Promise(resolve=>setTimeout(resolve,700));
-    const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && document.body.innerText.includes('檢查更新')`);
+    const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('程式更新')) && !document.body.innerText.includes('檢查更新') && document.querySelector('.app-logo').naturalWidth>0`);
     if(!completedSetup)throw new Error('Completed setup navigation or update panel missing');
+    fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('程式更新')).click()`);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    const updatePage=await win.webContents.executeJavaScript(`document.body.innerText.includes('檢查更新') && !document.querySelector('select') && !document.body.innerText.includes('儲存設定') && document.querySelector('.update-logo').naturalWidth>0`);
+    if(!updatePage)throw new Error('Dedicated update page or brand assets missing');
     const {openModelProgress}=require('../electron/model-progress.cjs');
     const progress=openModelProgress(win);
     const child=BrowserWindow.getAllWindows().find(w=>w!==win);
@@ -55,7 +60,7 @@ app.whenReady().then(async () => {
     const progressUI=await child.webContents.executeJavaScript(`document.getElementById('bar').value===2 && document.getElementById('bar').max===4 && document.getElementById('stage').textContent==='驗證模型'`);
     if(!progressUI)throw new Error('Model progress window does not reflect actual counts');
     progress.finish({stage:'驗證完成'});child.close();
-    fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync('release/screenshots/updates.png', (await win.webContents.capturePage()).toPNG());
     console.log('Desktop smoke passed: wizard, settings, isolated renderer and safe bridge.');
     clearTimeout(timeout); app.exit(0);
   } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1); }

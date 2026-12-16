@@ -15,8 +15,13 @@ publish:
   releaseType: release
 win:
   target: nsis
-  signAndEditExecutable: false
+  icon: build/icon.ico
+  signAndEditExecutable: true
+  signExecutable: false
 nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false

@@ -13,7 +13,7 @@ Windows 桌面 AI 解題助手。按 **Ctrl+Enter** 擷取滑鼠所在的螢幕�
 
 ## 下載與安裝
 
-前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.7`，解壓縮並執行 `ce-answers-Setup-0.1.7.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
+前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.8`，解壓縮並執行 `ce-answers-Setup-0.1.8.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
 
 支援 Windows 10/11 x64。安裝後開啟設定精靈，選擇快捷鍵、填入支援圖片模型的 API key，完成資料傳送說明。關閉視窗會繼續常駐，可從系統匣結束程式。通知被勿擾模式隱藏時，可打開「本次答案」。
 
@@ -42,8 +42,12 @@ npm run dist:win
 
 按下解題快捷鍵後，系統匣圖示會立即轉動，提示顯示擷取或 AI 解題狀態，成功與失敗時停止。Windows 決定圖示位置；若在隱藏圖示區，可從工作列的向上箭頭將 ce-answers 拖到 OneDrive 附近。截圖上限為 1920×1080，回答先給答案再簡短說明；AI 請求最多等待 30 秒，實際速度受模型與網路影響。
 
-## v0.1.7
+## v0.1.8
 偏好設定提供「檢查更新 → 下載更新 → 安裝更新並重新啟動」，下載進度由更新器回報。只在使用者選擇安裝後重新啟動，保留 userData 設定。v0.1.5 與更早版本需手動安裝一次本版，之後即可使用更新功能。
 完成設定後隱藏「開始使用」。抓取模型時會開啟獨立進度視窗，顯示取得清單、圖片驗證、完成數量及結果；先前的 20 秒限時及最多 12 個模型限制維持。
 
 Logo 向量原稿及色彩規範請見 [視覺識別](docs/brand.md)。程式更新已獨立到側邊欄的「程式更新」。
+
+## 問題回報與功能建議
+使用程式側邊欄的「GitHub 專案」或「回報問題／提出建議」；也可直接開啟 [Issue 表單](https://github.com/easonlin2013927/ce-answers/issues/new/choose)。提供版本與重現步驟，不要公開 API key。參與開發請見 [CONTRIBUTING](CONTRIBUTING.md)，處理流程請見 [Issue 指南](docs/issues.md)。
+更新檢查使用直接版本檔來源，介面最多等待 8 秒，逾時可重試或開啟 GitHub 下載頁。下載期間仍呈現實際下載進度。

@@ -1,0 +1,22 @@
+name: 使用協助
+description: 安裝、設定、供應商與模型使用問題
+title: '[Help] '
+labels: [question, needs-triage]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: ce-answers 版本及 Windows 版本
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 問題及已嘗試的方法
+      description: 請不要提供 API key 或完整設定檔。
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: 錯誤訊息（若有）

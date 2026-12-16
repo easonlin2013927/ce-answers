@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用說明與安裝
+    url: https://github.com/easonlin2013927/ce-answers#readme
+    about: 請先查看安裝與設定說明。
+  - name: 已知問題與現有回報
+    url: https://github.com/easonlin2013927/ce-answers/issues
+    about: 提交前先搜尋，避免重複回報。

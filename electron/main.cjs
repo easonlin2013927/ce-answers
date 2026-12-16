@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer, screen, globalShortcut, safeStorage, Tray, Menu, Notification, nativeImage } = require('electron');
 const path = require('node:path');
+const { shell }=require('electron');
 const { SettingsStore } = require('./settings.cjs');
 const { answerImage, testConnection, listModels } = require('./providers.cjs');
 const { verifiedModels } = require('./model-verification.cjs');
@@ -20,6 +21,7 @@ app.whenReady().then(() => {
   shortcuts = new ShortcutManager(globalShortcut, () => solve());
   createWindow();
   const { autoUpdater }=require('electron-updater');
+  autoUpdater.setFeedURL({provider:'generic',url:'https://github.com/easonlin2013927/ce-answers/releases/latest/download/',timeout:5000});
   updates=new UpdateController(autoUpdater,app.isPackaged,state=>{if(!win.isDestroyed())win.webContents.send('ce:update',state);},()=>{quitting=true;});
   const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=') : icon);
@@ -31,6 +33,11 @@ app.whenReady().then(() => {
   ipcMain.handle('ce:call', async (event, method, input) => {
     if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
     try {
+      if(method==='openProjectLink'){
+        const links={project:'https://github.com/easonlin2013927/ce-answers',issues:'https://github.com/easonlin2013927/ce-answers/issues/new?template=bug_report.yml&version='+encodeURIComponent(app.getVersion()),feedback:'https://github.com/easonlin2013927/ce-answers/issues/new/choose',releases:'https://github.com/easonlin2013927/ce-answers/releases/latest'};
+        if(!Object.hasOwn(links,input))throw new Error('不支援的專案連結。');
+        await shell.openExternal(links[input]);return {ok:true};
+      }
       if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), lastAnswer, appVersion:app.getVersion() } };
       if (method === 'getUpdateState') return {ok:true,data:updates.state};
       if (method === 'checkUpdates') return {ok:true,data:await updates.check()};

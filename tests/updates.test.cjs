@@ -2,6 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { UpdateController } = require('../electron/updates.cjs');
+test('slow checks return an error promptly and late results do not overwrite it', async () => {
+  const updater=new EventEmitter();let finish;
+  updater.checkForUpdates=()=>new Promise(resolve=>{finish=resolve;});
+  const controller=new UpdateController(updater,true,()=>{},()=>{},{checkTimeoutMs:15});
+  await controller.check();assert.equal(controller.state.status,'error');assert.match(controller.state.message,/逾時/);
+  updater.emit('update-available',{version:'9.0.0'});assert.equal(controller.state.status,'error');
+  finish();await new Promise(resolve=>setImmediate(resolve));
+});
 test('updates require explicit download and install and report real progress', async () => {
   const updater=new EventEmitter(); let downloads=0,installs=0;
   updater.checkForUpdates=async()=>{};updater.downloadUpdate=async()=>{downloads++;};updater.quitAndInstall=()=>installs++;

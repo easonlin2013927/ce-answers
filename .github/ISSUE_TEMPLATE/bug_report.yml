@@ -1,0 +1,64 @@
+name: 錯誤回報
+description: 程式異常、更新失敗、快捷鍵或 AI 連線問題
+title: '[Bug] '
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: 請勿貼上 API key、個資或未遮蔽的私人截圖。請保留錯誤代碼與文字。
+  - type: input
+    id: version
+    attributes:
+      label: ce-answers 版本
+      placeholder: 例如 0.1.8，可於程式更新頁查看
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows 版本
+      options: [Windows 11, Windows 10, 其他]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 問題發生位置
+      options: [安裝或啟動, 設定精靈, 快捷鍵或系統匣, 截圖與答案通知, API key 與模型驗證, 檢查或安裝更新, 其他]
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: AI 供應商及模型（若適用）
+      placeholder: 只填名稱，不要填 API key
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 重現步驟
+      placeholder: '1. 開啟… 2. 按下… 3. 出現…'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期與實際結果
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: 完整錯誤文字／已遮蔽截圖
+      description: 保留 HTTP 狀態碼；請不要提供金鑰、私人螢幕內容或完整設定檔。
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 發生頻率
+      options: [每次發生, 偶爾發生, 只發生一次]
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前確認
+      options:
+        - label: 我已搜尋現有 Issue，並移除 API key 與私人資料。
+          required: true

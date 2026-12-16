@@ -51,6 +51,10 @@ app.whenReady().then(async () => {
     await new Promise(resolve=>setTimeout(resolve,300));
     const updatePage=await win.webContents.executeJavaScript(`document.body.innerText.includes('檢查更新') && !document.querySelector('select') && !document.body.innerText.includes('儲存設定') && document.querySelector('.update-logo').naturalWidth>0`);
     if(!updatePage)throw new Error('Dedicated update page or brand assets missing');
+    const projectLinks=await win.webContents.executeJavaScript(`document.body.innerText.includes('GitHub 專案') && document.body.innerText.includes('回報問題／提出建議')`);
+    if(!projectLinks)throw new Error('GitHub project and feedback buttons missing');
+    const rejectedLink=await win.webContents.executeJavaScript(`window.ce.call('openProjectLink','https://example.com')`);
+    if(rejectedLink.ok)throw new Error('Unexpected external URL accepted');
     const {openModelProgress}=require('../electron/model-progress.cjs');
     const progress=openModelProgress(win);
     const child=BrowserWindow.getAllWindows().find(w=>w!==win);

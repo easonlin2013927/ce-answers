@@ -1,0 +1,34 @@
+name: Issue triage
+on:
+  issues:
+    types: [opened, reopened]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/ISSUE_TEMPLATE/**', '.github/workflows/issues.yml']
+permissions:
+  contents: read
+  issues: write
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const labels = [
+              ['bug','d73a4a','程式異常'], ['enhancement','a2eeef','功能與體驗改善'],
+              ['question','d876e3','使用協助'], ['needs-triage','ededed','等待初步分類'],
+              ['needs-info','fff2a8','等待補充重現資訊'], ['confirmed','0e8a16','已確認問題'],
+              ['in-progress','1d76db','處理中'], ['priority: high','b60205','影響核心功能，優先處理'],
+              ['priority: normal','c2e0c6','一般優先度'], ['duplicate','cfd3d7','已有相同回報'],
+              ['documentation','0075ca','說明文件'], ['area: updates','5319e7','檢查下載與安裝更新'],
+              ['area: ai','bfd4f2','AI、金鑰與模型'], ['area: desktop','bfdadc','快捷鍵、截圖與通知']
+            ];
+            for (const [name,color,description] of labels) {
+              try { await github.rest.issues.getLabel({...context.repo,name}); }
+              catch (error) { if (error.status !== 404) throw error; await github.rest.issues.createLabel({...context.repo,name,color,description}); }
+            }
+            if (context.eventName === 'issues') {
+              await github.rest.issues.addLabels({...context.repo,issue_number:context.issue.number,labels:['needs-triage']});
+            }

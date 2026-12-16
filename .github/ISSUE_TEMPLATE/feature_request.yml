@@ -1,0 +1,33 @@
+name: 功能建議／體驗改善
+description: 提出新功能、效能或介面改善
+title: '[Feature] '
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解決什麼問題？
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的操作與結果
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 目前的替代做法
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何判斷功能已完成？
+      description: 提供具體例子、流程或已遮蔽的示意圖。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前確認
+      options:
+        - label: 我已搜尋現有建議，並未包含 API key 或私人資料。
+          required: true

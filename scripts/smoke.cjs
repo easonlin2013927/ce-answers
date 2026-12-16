@@ -1,5 +1,6 @@
 // Run with Electron, on an isolated CI Windows desktop. No API calls or screen upload.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, nativeImage } = require('electron');
+const { makeSpinnerFrames } = require('../electron/tray-activity.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 app.setPath('userData', path.join(app.getPath('temp'), `ce-answers-smoke-${Date.now()}`));
@@ -7,6 +8,10 @@ require('../electron/main.cjs');
 const timeout = setTimeout(() => { console.error('Desktop smoke test timed out'); app.exit(1); }, 30000);
 app.whenReady().then(async () => {
   try {
+    for (const bytes of makeSpinnerFrames()) {
+      const frame = nativeImage.createFromBuffer(bytes);
+      if (frame.isEmpty() || frame.getSize().width !== 32) throw new Error('Invalid native tray spinner frame');
+    }
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) throw new Error('No desktop window');
     if (win.webContents.isLoading()) await new Promise(resolve => win.webContents.once('did-finish-load', resolve));

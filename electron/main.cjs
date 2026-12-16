@@ -4,6 +4,8 @@ const { SettingsStore } = require('./settings.cjs');
 const { answerImage, testConnection, listModels } = require('./providers.cjs');
 const { verifiedModels } = require('./model-verification.cjs');
 const { ShortcutManager } = require('./shortcut.cjs');
+const { TrayActivity, makeSpinnerFrames } = require('./tray-activity.cjs');
+let activity;
 let win, tray, store, shortcuts, busy = false, paused = false, quitting = false, lastAnswer = '';
 const appId = 'com.ceanswers.desktop';
 app.setAppUserModelId(appId);
@@ -17,6 +19,7 @@ app.whenReady().then(() => {
   const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=') : icon);
   tray.setToolTip('ce-answers');
+  activity = new TrayActivity(tray, icon, makeSpinnerFrames().map(bytes => nativeImage.createFromBuffer(bytes)));
   tray.setContextMenu(Menu.buildFromTemplate([{ label: '開啟 ce-answers', click: show }, { label: '暫停快捷鍵', type: 'checkbox', click: item => { paused = item.checked; } }, { type: 'separator' }, { label: '結束', click: () => { quitting = true; app.quit(); } }]));
   tray.on('double-click', show);
   try { shortcuts.change(store.settings.shortcut, () => {}); } catch { store.warning = '快捷鍵已被占用，請在設定中更換。'; }
@@ -56,18 +59,21 @@ async function solve() {
   if (busy || paused) return;
   if (!store.settings.setupComplete || !store.settings.consent) { show(); return; }
   busy = true;
+  activity?.start('正在擷取螢幕');
   win?.webContents.send('ce:answer', { busy: true });
   try {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 2560, height: 1440 } });
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1920, height: 1080 }, fetchWindowIcons: false });
     const source = sources.find(s => s.display_id === String(display.id)) || (sources.length === 1 ? sources[0] : null);
     if (!source || source.thumbnail.isEmpty()) throw new Error('無法擷取此螢幕，請重新開啟程式後重試。');
-    lastAnswer = await answerImage({ ...store.settings, key: store.getKey(store.settings.provider), image: source.thumbnail.toJPEG(85).toString('base64') });
+    activity?.phase('AI 正在解題，請稍候');
+    lastAnswer = await answerImage({ ...store.settings, key: store.getKey(store.settings.provider), image: source.thumbnail.toJPEG(80).toString('base64') }, undefined, { timeoutMs: 30000 });
+    activity?.stop('答案已完成');
     win?.webContents.send('ce:answer', { text: lastAnswer });
     notify('ce-answers · 答案已準備好', lastAnswer);
-  } catch (error) { win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
+  } catch (error) { activity?.stop('解題失敗，請查看通知'); win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
   finally { busy = false; win?.webContents.send('ce:answer', { busy: false }); }
 }
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; activity?.stop(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {});

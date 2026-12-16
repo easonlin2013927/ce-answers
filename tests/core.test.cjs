@@ -7,6 +7,11 @@ const { answerImage, testConnection } = require('../electron/providers.cjs');
 const { SettingsStore, validateSettings, DEFAULTS } = require('../electron/settings.cjs');
 const input = { provider: 'openai', model: 'test-model', key: 'secret-key', image: 'aW1hZ2U=' };
 const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+test('interactive answer requests stop at the configured deadline', async () => {
+  await assert.rejects(answerImage(input, async (_, options) => new Promise((resolve,reject) => {
+    options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  }), { timeoutMs: 10 }), /逾時/);
+});
 test('fetch available Gemini models filters unsupported methods and follows pagination', async () => {
   const { listModels } = require('../electron/providers.cjs');
   let calls = 0;

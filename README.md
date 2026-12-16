@@ -11,7 +11,7 @@ Windows 桌面 AI 解題助手。按 **Ctrl+Enter** 擷取滑鼠所在的螢幕�
 
 ## 下載與安裝
 
-前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.4`，解壓縮並執行 `ce-answers-Setup-0.1.4.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
+前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.5`，解壓縮並執行 `ce-answers-Setup-0.1.5.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
 
 支援 Windows 10/11 x64。安裝後開啟設定精靈，選擇快捷鍵、填入支援圖片模型的 API key，完成資料傳送說明。關閉視窗會繼續常駐，可從系統匣結束程式。通知被勿擾模式隱藏時，可打開「本次答案」。
 
@@ -37,3 +37,5 @@ npm run dist:win
 `electron/main.cjs` 管理作業系統整合；`providers.cjs` 管理官方 API；`settings.cjs` 管理加密與原子寫入；`src/` 為 sandbox 內的 React 介面。設定頁不取得已保存的明文 key。IPC 限定主視窗及允許的方法，禁止外部導覽。
 
 模型選單在抓取成功前保持空白。抓取模型時最多驗證 12 個候選、3 個並行、總等待約 20 秒；僅顯示當下小型圖片請求成功且有文字回覆的模型。未測試或逾時不代表模型永遠不可用。測試不擷取螢幕，但會產生供應商 API 用量與可能的費用。
+
+按下解題快捷鍵後，系統匣圖示會立即轉動，提示顯示擷取或 AI 解題狀態，成功與失敗時停止。Windows 決定圖示位置；若在隱藏圖示區，可從工作列的向上箭頭將 ce-answers 拖到 OneDrive 附近。截圖上限為 1920×1080，回答先給答案再簡短說明；AI 請求最多等待 30 秒，實際速度受模型與網路影響。

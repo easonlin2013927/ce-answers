@@ -48,6 +48,16 @@ app.whenReady().then(async () => {
     await new Promise(resolve=>setTimeout(resolve,700));
     const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('程式更新')) && !document.body.innerText.includes('檢查更新') && document.querySelector('.app-logo').naturalWidth>0`);
     if(!completedSetup)throw new Error('Completed setup navigation or update panel missing');
+    const {HistoryStore}=require('../electron/history.cjs');
+    const {safeStorage}=require('electron');
+    const historyStore=new HistoryStore(path.join(app.getPath('userData'),'history'),safeStorage);
+    const sample=historyStore.add({answer:'測試回答紀錄：5',provider:'custom',model:'ci-vision',image:nativeImage.createFromPath(path.join(__dirname,'../build/icon.png')).toJPEG(80).toString('base64')});
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('回答紀錄')).click()`);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    const historyVisible=await win.webContents.executeJavaScript(`document.body.innerText.includes('測試回答紀錄：5') && document.body.innerText.includes('刪除')`);
+    if(!historyVisible)throw new Error('Persistent answer history not displayed');
+    const removed=await win.webContents.executeJavaScript(`window.ce.call('deleteHistory',${JSON.stringify(sample.id)})`);
+    if(!removed.ok || historyStore.list().total!==0)throw new Error('History delete did not persist');
     fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
     await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('程式更新')).click()`);
     await new Promise(resolve=>setTimeout(resolve,300));

@@ -6,6 +6,8 @@ const { answerImage, testConnection, listModels } = require('./providers.cjs');
 const { verifiedModels } = require('./model-verification.cjs');
 const { ShortcutManager } = require('./shortcut.cjs');
 const { TrayActivity, makeSpinnerFrames } = require('./tray-activity.cjs');
+const {HistoryStore}=require('./history.cjs');
+let history;
 let activity;
 let updates,modelJob=false;
 const { UpdateController }=require('./updates.cjs');
@@ -18,6 +20,7 @@ else {
 app.on('second-instance', () => show());
 app.whenReady().then(() => {
   store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), safeStorage);
+  history=new HistoryStore(path.join(app.getPath('userData'),'history'),safeStorage);
   shortcuts = new ShortcutManager(globalShortcut, () => solve());
   createWindow();
   const { autoUpdater }=require('electron-updater');
@@ -39,7 +42,10 @@ app.whenReady().then(() => {
         if(!Object.hasOwn(links,input))throw new Error('不支援的專案連結。');
         await shell.openExternal(links[input]);return {ok:true};
       }
-      if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), lastAnswer, appVersion:app.getVersion() } };
+      if(method==='listHistory')return {ok:true,data:history.list(input ?? 0)};
+      if(method==='getHistory')return {ok:true,data:history.get(input)};
+      if(method==='deleteHistory'){history.remove(input);lastAnswer='';return {ok:true};}
+      if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), appVersion:app.getVersion() } };
       if (method === 'getUpdateState') return {ok:true,data:updates.state};
       if (method === 'checkUpdates') return {ok:true,data:await updates.check()};
       if (method === 'downloadUpdate') return {ok:true,data:await updates.download()};
@@ -76,7 +82,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, '../dist/index.html'));
   win.on('close', event => { if (!quitting) { event.preventDefault(); win.hide(); } });
 }
-function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { text: lastAnswer }); } }
+function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { openHistory: true }); } }
 function notify(title, body) {
   if (!Notification.isSupported()) return;
   const notification = new Notification({ icon: path.join(__dirname, '../build/icon.png'), title, body: body.slice(0, 220), silent: true });
@@ -86,6 +92,7 @@ async function solve() {
   if (busy || paused) return;
   if (!store.settings.setupComplete || !store.settings.consent) { show(); return; }
   busy = true;
+  const requestSettings={...store.settings};
   activity?.start('正在擷取螢幕');
   win?.webContents.send('ce:answer', { busy: true });
   try {
@@ -94,9 +101,12 @@ async function solve() {
     const source = sources.find(s => s.display_id === String(display.id)) || (sources.length === 1 ? sources[0] : null);
     if (!source || source.thumbnail.isEmpty()) throw new Error('無法擷取此螢幕，請重新開啟程式後重試。');
     activity?.phase('AI 正在解題，請稍候');
-    lastAnswer = await answerImage({ ...store.settings, key: store.getKey(store.settings.provider), image: source.thumbnail.toJPEG(80).toString('base64') }, undefined, { timeoutMs: 30000 });
-    activity?.stop('答案已完成');
-    win?.webContents.send('ce:answer', { text: lastAnswer });
+    const capturedImage=source.thumbnail.toJPEG(80).toString('base64');
+    lastAnswer = await answerImage({ ...requestSettings, key: store.getKey(requestSettings.provider), image: capturedImage }, undefined, { timeoutMs: 30000 });
+    let unsaved=false;
+    try{history.add({answer:lastAnswer,provider:requestSettings.provider,model:requestSettings.model,image:capturedImage});}catch{unsaved=true;}
+    activity?.stop(unsaved?'回答已取得，但紀錄保存失敗':'答案已完成');
+    win?.webContents.send('ce:answer', { text: lastAnswer,unsaved,...(unsaved?{error:'回答已取得，但無法保存紀錄。請檢查磁碟與 Windows 加密服務，並先複製此回答。'}:{}) });
     notify('ce-answers · 答案已準備好', lastAnswer);
   } catch (error) { activity?.stop('解題失敗，請查看通知'); win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
   finally { busy = false; win?.webContents.send('ce:answer', { busy: false }); }

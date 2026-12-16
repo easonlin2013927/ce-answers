@@ -13,21 +13,21 @@ function validateInput(input) {
   if (typeof input.model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(input.model)) throw new Error('請填寫有效的模型名稱。');
 }
 
-function makeRequest({ provider, model, key, image }, probe) {
-  const text = probe ? 'Reply with OK.' : PROMPT;
+function makeRequest({ provider, model, key, image, mimeType = 'image/jpeg' }, probe, imageProbe = false) {
+  const text = probe || imageProbe ? 'Look at the image if provided. Reply with OK only.' : PROMPT;
   const headers = { 'Content-Type': 'application/json' };
   if (provider === 'openai') {
     const content = [{ type: 'input_text', text }];
-    if (!probe) content.push({ type: 'input_image', image_url: `data:image/jpeg;base64,${image}`, detail: 'high' });
+    if (!probe) content.push({ type: 'input_image', image_url: `data:${mimeType};base64,${image}`, detail: imageProbe ? 'low' : 'high' });
     return { url: 'https://api.openai.com/v1/responses', headers: { ...headers, Authorization: `Bearer ${key}` }, body: { model, store: false, max_output_tokens: probe ? 64 : 1600, input: [{ role: 'user', content }] } };
   }
   if (provider === 'gemini') {
     const parts = [{ text }];
-    if (!probe) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
+    if (!probe) parts.push({ inline_data: { mime_type: mimeType, data: image } });
     return { url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, headers: { ...headers, 'x-goog-api-key': key }, body: { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: probe ? 2048 : 4096 } } };
   }
   const content = [{ type: 'text', text }];
-  if (!probe) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
+  if (!probe) content.push({ type: 'image', source: { type: 'base64', media_type: mimeType, data: image } });
   return { url: 'https://api.anthropic.com/v1/messages', headers: { ...headers, 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: { model, max_tokens: probe ? 64 : 1600, messages: [{ role: 'user', content }] } };
 }
 
@@ -37,12 +37,20 @@ function extractText(provider, data) {
   return (data.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
 }
 
-async function request(input, probe, fetchImpl = fetch) {
+async function request(input, probe, fetchImpl = fetch, options = {}) {
   validateInput(input);
   if (!probe && (typeof input.image !== 'string' || !input.image || input.image.length > 16_000_000)) throw new Error('螢幕截圖無效或過大，請重新擷取。');
-  const config = makeRequest(input, probe);
+  const config = makeRequest(input, probe, options.imageProbe);
+  if (options.imageProbe) {
+    if (input.provider === 'openai') config.body.max_output_tokens = 128;
+    if (input.provider === 'claude') config.body.max_tokens = 64;
+    if (input.provider === 'gemini') {
+      config.body.generationConfig.maxOutputTokens = 1024;
+      if (/^gemini-2\.5-flash(?:$|-)/.test(input.model)) config.body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+  }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs || 60_000);
   try {
     const result = await fetchImpl(config.url, { method: 'POST', headers: config.headers, body: JSON.stringify(config.body), signal: controller.signal, redirect: 'error' });
     if (!result.ok) {
@@ -74,13 +82,13 @@ async function request(input, probe, fetchImpl = fetch) {
 }
 class ProviderError extends Error {}
 
-async function listModels(input, fetchImpl = fetch) {
+async function listModels(input, fetchImpl = fetch, options = {}) {
   validateInput({ ...input, model: 'list' });
   const headers = input.provider === 'gemini' ? { 'x-goog-api-key': input.key } : input.provider === 'openai' ? { Authorization: `Bearer ${input.key}` } : { 'x-api-key': input.key, 'anthropic-version': '2023-06-01' };
   const endpoint = input.provider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100' : input.provider === 'openai' ? 'https://api.openai.com/v1/models' : 'https://api.anthropic.com/v1/models?limit=100';
   const models = new Map();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs || 30000);
   try {
     let url = endpoint;
     for (let page = 0; page < 20; page++) {
@@ -114,4 +122,4 @@ async function listModels(input, fetchImpl = fetch) {
   } finally { clearTimeout(timeout); }
 }
 
-module.exports = { PROVIDERS, listModels, answerImage: (input, fetchImpl) => request(input, false, fetchImpl), testConnection: async (input, fetchImpl) => { await request(input, true, fetchImpl); return true; } };
+module.exports = { PROVIDERS, listModels, probeImage: (input, fetchImpl, timeoutMs) => request(input, false, fetchImpl, { imageProbe: true, timeoutMs }), answerImage: (input, fetchImpl) => request(input, false, fetchImpl), testConnection: async (input, fetchImpl) => { await request(input, true, fetchImpl); return true; } };

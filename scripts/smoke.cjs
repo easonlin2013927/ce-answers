@@ -27,6 +27,11 @@ app.whenReady().then(async () => {
     await new Promise(resolve => setTimeout(resolve, 500));
     const settings = await win.webContents.executeJavaScript(`document.body.innerText.includes('選擇你的 AI 搭檔') && document.body.innerText.includes('登入 Windows')`);
     if (!settings) throw new Error('Settings page missing');
+    const emptyModels = await win.webContents.executeJavaScript(`(() => {
+      const select = document.querySelector('select[aria-label="可用模型"]');
+      return select && select.disabled && select.options.length === 0;
+    })()`);
+    if (!emptyModels) throw new Error('Model list must be empty before fetching, even with a default or saved model');
     fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
     console.log('Desktop smoke passed: wizard, settings, isolated renderer and safe bridge.');
     clearTimeout(timeout); app.exit(0);

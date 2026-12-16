@@ -1,9 +1,9 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { PROVIDERS } = require('./providers.cjs');
+const { PROVIDERS, baseUrl, validModel } = require('./provider-config.cjs');
 
-const DEFAULTS = Object.freeze({ shortcut: 'Control+Enter', provider: 'openai', model: 'gpt-4.1-mini', autoLaunch: false, consent: false, setupComplete: false });
+const DEFAULTS = Object.freeze({ shortcut: 'Control+Enter', provider: 'openai', model: 'gpt-4.1-mini', autoLaunch: false, consent: false, setupComplete: false, baseUrl: '', allowInsecureHttp: false });
 function validShortcut(value) {
   if (typeof value !== 'string' || value.length > 80) return false;
   const parts = value.split('+');
@@ -12,9 +12,12 @@ function validShortcut(value) {
 }
 function validateSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('設定格式無效。');
+  input={...input,baseUrl:input.baseUrl ?? '',allowInsecureHttp:input.allowInsecureHttp ?? false};
+  if(input.provider==='custom')input.baseUrl=baseUrl(input);
+  if(typeof input.allowInsecureHttp!=='boolean')throw new Error('HTTP 設定格式無效。');
   if (!validShortcut(input.shortcut)) throw new Error('快捷鍵需包含 Ctrl、Alt 或 Win，搭配字母、數字、方向鍵、Enter、Space 或 F1–F24。');
   if (!Object.hasOwn(PROVIDERS, input.provider)) throw new Error('請選擇支援的 AI 供應商。');
-  if (typeof input.model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(input.model)) throw new Error('模型名稱格式無效。');
+  if (!validModel(input.model)) throw new Error('模型名稱格式無效。');
   for (const field of ['autoLaunch', 'consent', 'setupComplete']) if (typeof input[field] !== 'boolean') throw new Error('設定格式無效。');
   if (input.setupComplete && !input.consent) throw new Error('請先同意將截圖傳送至所選 AI 供應商。');
   return Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, input[k]]));
@@ -48,6 +51,7 @@ class SettingsStore {
   save(input) {
     const settings = validateSettings(input);
     const keys = { ...this.keys };
+    if(settings.provider==='custom' && settings.baseUrl!==this.settings.baseUrl)delete keys.custom;
     if (input.apiKey !== undefined && (typeof input.apiKey !== 'string' || input.apiKey.length > 4096 || /[\r\n]/.test(input.apiKey))) throw new Error('API key 格式無效。');
     const key = input.apiKey?.trim();
     if (key) {
@@ -55,7 +59,7 @@ class SettingsStore {
       keys[settings.provider] = this.crypto.encryptString(key).toString('base64');
     }
     if (input.removeKey === true) delete keys[settings.provider];
-    if (settings.setupComplete && !keys[settings.provider]) throw new Error('請先填寫此供應商的 API key。');
+    if (settings.setupComplete && !keys[settings.provider] && !PROVIDERS[settings.provider].optionalKey) throw new Error('請先填寫此供應商的 API key。');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const temp = this.file + '.tmp';
     try {

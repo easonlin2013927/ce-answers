@@ -1,0 +1,18 @@
+{
+  "openai":{"name":"OpenAI","region":"美國","baseUrl":"https://api.openai.com/v1","format":"responses"},
+  "gemini":{"name":"Google Gemini","region":"美國","baseUrl":"https://generativelanguage.googleapis.com/v1beta","format":"gemini"},
+  "claude":{"name":"Anthropic Claude","region":"美國","baseUrl":"https://api.anthropic.com/v1","format":"claude"},
+  "mistral":{"name":"Mistral AI","region":"法國","baseUrl":"https://api.mistral.ai/v1","format":"chat"},
+  "nebius":{"name":"Nebius Token Factory","region":"歐洲","baseUrl":"https://api.tokenfactory.nebius.com/v1","format":"chat"},
+  "groq":{"name":"Groq","region":"美國","baseUrl":"https://api.groq.com/openai/v1","format":"chat"},
+  "together":{"name":"Together AI","region":"美國","baseUrl":"https://api.together.ai/v1","format":"chat"},
+  "fireworks":{"name":"Fireworks AI","region":"美國","baseUrl":"https://api.fireworks.ai/inference/v1","format":"chat"},
+  "openrouter":{"name":"OpenRouter","region":"跨供應商平台","baseUrl":"https://openrouter.ai/api/v1","format":"chat"},
+  "qwen":{"name":"阿里雲 Qwen（國際）","region":"中國／新加坡端點","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","format":"chat"},
+  "qwen_cn":{"name":"阿里雲 Qwen（中國）","region":"中國端點","baseUrl":"https://dashscope.aliyuncs.com/compatible-mode/v1","format":"chat"},
+  "zai":{"name":"Z.AI／GLM","region":"中國／國際端點","baseUrl":"https://api.z.ai/api/paas/v4","format":"chat"},
+  "ollama":{"name":"Ollama 本機","region":"自架／本機","baseUrl":"http://127.0.0.1:11434/v1","format":"chat","optionalKey":true},
+  "lmstudio":{"name":"LM Studio 本機","region":"自架／本機","baseUrl":"http://127.0.0.1:1234/v1","format":"chat","optionalKey":true},
+  "agnes":{"name":"Agnes AI","region":"國際服務","baseUrl":"https://apihub.agnes-ai.com/v1","format":"chat","fallbackModels":["agnes-2.5-flash","agnes-2.0-flash","agnes-1.5-flash"]},
+  "custom":{"name":"自訂 OpenAI 相容 API","region":"VM／區域網路／自架","baseUrl":"","format":"chat","optionalKey":true}
+}

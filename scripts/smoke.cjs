@@ -37,6 +37,8 @@ app.whenReady().then(async () => {
       return select && select.disabled && select.options.length === 0;
     })()`);
     if (!emptyModels) throw new Error('Model list must be empty before fetching, even with a default or saved model');
+    const providerOptions=await win.webContents.executeJavaScript(`(() => {const s=document.querySelector('select[aria-label="AI 供應商"]');return s && s.options.length===16 && Array.from(s.options).some(o=>o.value==='agnes') && Array.from(s.options).some(o=>o.value==='custom');})()`);
+    if(!providerOptions)throw new Error('Expanded providers, Agnes or custom server option missing');
     await win.webContents.executeJavaScript(`(async()=>{
       const settings=(await window.ce.call('getSettings')).data;
       const result=await window.ce.call('saveSettings',{...settings,apiKey:'ci-only-placeholder',consent:true,setupComplete:true});

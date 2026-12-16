@@ -30,6 +30,7 @@ app.whenReady().then(() => {
   tray.setContextMenu(Menu.buildFromTemplate([{ label: '開啟 ce-answers', click: show }, { label: '暫停快捷鍵', type: 'checkbox', click: item => { paused = item.checked; } }, { type: 'separator' }, { label: '結束', click: () => { quitting = true; app.quit(); } }]));
   tray.on('double-click', show);
   try { shortcuts.change(store.settings.shortcut, () => {}); } catch { store.warning = '快捷鍵已被占用，請在設定中更換。'; }
+  function connection(input){const stored=input.provider!=='custom' || input.baseUrl===store.settings.baseUrl;return {provider:input.provider,baseUrl:input.baseUrl,allowInsecureHttp:input.allowInsecureHttp,key:input.apiKey?.trim() || (stored?store.getKey(input.provider):'')};}
   ipcMain.handle('ce:call', async (event, method, input) => {
     if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
     try {
@@ -54,13 +55,13 @@ app.whenReady().then(() => {
         modelJob=true;let progress;
         try {
           progress=openModelProgress(win);
-          const result=await verifiedModels({provider:input.provider,key:input.apiKey?.trim() || store.getKey(input.provider)},undefined,{onProgress:state=>progress.send(state)});
+          const result=await verifiedModels(connection(input),undefined,{onProgress:state=>progress.send(state)});
           progress.finish({stage:'驗證完成',message:`已測試 ${result.tested} / ${result.total} 個候選模型，${result.models.length} 個通過。${result.limited ? '其餘模型未測試。' : ''}`});
           return {ok:true,data:result};
         } catch(error){progress?.finish({stage:'驗證失敗',message:error.message});throw error;}
         finally{modelJob=false;}
       }
-      if (method === 'testConnection') { await testConnection({ provider: input.provider, model: input.model, key: input.apiKey?.trim() || store.getKey(input.provider) }); return { ok: true }; }
+      if (method === 'testConnection') { await testConnection({ ...connection(input), model: input.model }); return { ok: true }; }
       if (method === 'solve') { void solve(); return { ok: true }; }
       if (method === 'testNotification') { notify('ce-answers 通知測試', '通知正常。按 Ctrl+Enter 即可開始解題。'); return { ok: true }; }
       return { ok: false, error: '不支援的操作。' };

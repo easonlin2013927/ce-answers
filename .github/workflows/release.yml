@@ -10,6 +10,8 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
+      - name: Initialize SHA-256 repository
+        run: git init --object-format=sha256 .
       - uses: actions/checkout@v4
         with:
           ref: main

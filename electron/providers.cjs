@@ -74,4 +74,44 @@ async function request(input, probe, fetchImpl = fetch) {
 }
 class ProviderError extends Error {}
 
-module.exports = { PROVIDERS, answerImage: (input, fetchImpl) => request(input, false, fetchImpl), testConnection: async (input, fetchImpl) => { await request(input, true, fetchImpl); return true; } };
+async function listModels(input, fetchImpl = fetch) {
+  validateInput({ ...input, model: 'list' });
+  const headers = input.provider === 'gemini' ? { 'x-goog-api-key': input.key } : input.provider === 'openai' ? { Authorization: `Bearer ${input.key}` } : { 'x-api-key': input.key, 'anthropic-version': '2023-06-01' };
+  const endpoint = input.provider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100' : input.provider === 'openai' ? 'https://api.openai.com/v1/models' : 'https://api.anthropic.com/v1/models?limit=100';
+  const models = new Map();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    let url = endpoint;
+    for (let page = 0; page < 20; page++) {
+      const result = await fetchImpl(url, { headers, signal: controller.signal, redirect: 'error' });
+      const data = await result.json();
+      if (!result.ok) {
+        const reasons = Array.isArray(data?.error?.details) ? data.error.details.map(d => d.reason) : [];
+        const prefix = `抓取模型失敗（HTTP ${result.status}）。`;
+        if (reasons.includes('API_KEY_INVALID') || reasons.includes('API_KEY_EXPIRED') || result.status === 401) throw new ProviderError(prefix + 'API 金鑰無效或已過期，請重新確認。');
+        if (result.status === 403) throw new ProviderError(prefix + '請檢查金鑰限制、專案權限及 API 是否啟用。');
+        if (result.status === 429) throw new ProviderError(prefix + '額度或請求頻率受限，請稍後再試。');
+        throw new ProviderError(prefix + '請檢查供應商的 API key 與帳戶設定。');
+      }
+      if (input.provider === 'gemini') {
+        for (const model of data.models || []) if (model.supportedGenerationMethods?.includes('generateContent')) {
+          const id = model.name?.replace(/^models\//, '');
+          if (id && !/embedding|tts|image|video|robotics/i.test(id)) models.set(id, { id, name: model.displayName || id });
+        }
+      } else {
+        for (const model of data.data || []) if (typeof model.id === 'string' && (input.provider === 'claude' || /^(gpt-|o[134](?:-|$)|chatgpt-)/.test(model.id)) && !/audio|realtime|transcribe|tts|instruct|search/i.test(model.id)) models.set(model.id, { id: model.id, name: model.display_name || model.id });
+      }
+      const token = input.provider === 'gemini' ? data.nextPageToken : input.provider === 'claude' && data.has_more ? data.last_id : null;
+      if (!token) break;
+      url = endpoint + '&' + (input.provider === 'gemini' ? 'pageToken=' : 'after_id=') + encodeURIComponent(token);
+    }
+    if (!models.size) throw new ProviderError('此金鑰沒有可列出的解題模型，請確認供應商帳戶與模型權限。');
+    return [...models.values()].map(model => ({ id: model.id, name: String(model.name).split(input.key).join('[已隱藏憑證]').slice(0, 160) }));
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
+    throw new ProviderError(controller.signal.aborted ? '抓取模型逾時，請稍後重試。' : '無法抓取模型，請檢查網路連線。');
+  } finally { clearTimeout(timeout); }
+}
+
+module.exports = { PROVIDERS, listModels, answerImage: (input, fetchImpl) => request(input, false, fetchImpl), testConnection: async (input, fetchImpl) => { await request(input, true, fetchImpl); return true; } };

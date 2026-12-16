@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer, screen, globalShortcut, safeStorage, Tray, Menu, Notification, nativeImage } = require('electron');
 const path = require('node:path');
 const { SettingsStore } = require('./settings.cjs');
-const { answerImage, testConnection } = require('./providers.cjs');
+const { answerImage, testConnection, listModels } = require('./providers.cjs');
 const { ShortcutManager } = require('./shortcut.cjs');
 let win, tray, store, shortcuts, busy = false, paused = false, quitting = false, lastAnswer = '';
 const appId = 'com.ceanswers.desktop';
@@ -29,6 +29,7 @@ app.whenReady().then(() => {
         return { ok: true, data: result };
       }
       if (method === 'checkShortcut') return { ok: true, data: shortcuts.check(input) };
+      if (method === 'listModels') return { ok: true, data: await listModels({ provider: input.provider, key: input.apiKey?.trim() || store.getKey(input.provider) }) };
       if (method === 'testConnection') { await testConnection({ provider: input.provider, model: input.model, key: input.apiKey?.trim() || store.getKey(input.provider) }); return { ok: true }; }
       if (method === 'solve') { void solve(); return { ok: true }; }
       if (method === 'testNotification') { notify('ce-answers 通知測試', '通知正常。按 Ctrl+Enter 即可開始解題。'); return { ok: true }; }

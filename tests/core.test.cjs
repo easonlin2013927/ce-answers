@@ -7,6 +7,18 @@ const { answerImage, testConnection } = require('../electron/providers.cjs');
 const { SettingsStore, validateSettings, DEFAULTS } = require('../electron/settings.cjs');
 const input = { provider: 'openai', model: 'test-model', key: 'secret-key', image: 'aW1hZ2U=' };
 const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+test('fetch available Gemini models filters unsupported methods and follows pagination', async () => {
+  const { listModels } = require('../electron/providers.cjs');
+  let calls = 0;
+  const models = await listModels({ provider: 'gemini', key: input.key }, async (url, options) => {
+    assert.equal(options.headers['x-goog-api-key'], input.key);
+    assert.ok(!url.includes(input.key));
+    if (++calls === 1) return response({ models: [{ name: 'models/gemini-test', displayName: 'Gemini Test', supportedGenerationMethods: ['generateContent'] }, { name: 'models/embedding', supportedGenerationMethods: ['embedContent'] }], nextPageToken: 'next' });
+    assert.ok(url.includes('pageToken=next'));
+    return response({ models: [{ name: 'models/gemini-second', supportedGenerationMethods: ['generateContent'] }] });
+  });
+  assert.deepEqual(models.map(m => m.id), ['gemini-test', 'gemini-second']);
+});
 test('Gemini error diagnostics distinguish bad keys and unavailable models without echoing payloads', async () => {
   await assert.rejects(testConnection({ ...input, provider: 'gemini' }, async () => response({ error: { details: [{ reason: 'API_KEY_INVALID' }], message: input.key } }, 400)), /金鑰無效/);
   await assert.rejects(testConnection({ ...input, provider: 'gemini' }, async () => response({}, 404)), /模型不存在/);

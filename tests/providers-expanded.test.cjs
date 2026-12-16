@@ -23,7 +23,7 @@ test('local OpenAI-compatible vision works without a key and with slash model ID
  assert.equal(await answerImage(input,async(url,options)=>{assert.equal(url,input.baseUrl+'/chat/completions');assert.equal(options.headers.Authorization,undefined);assert.equal(JSON.parse(options.body).messages[0].content[1].image_url.url,'data:image/jpeg;base64,aW1hZ2U=');return{ok:true,json:async()=>({choices:[{message:{content:'答案：5'}}]})};}),'答案：5');
 });
 test('compatible provider models are not restricted to OpenAI naming',async()=>{
- const models=await listModels({provider:'mistral',key:'test'},async(url)=>{assert.equal(url,'https://api.mistral.ai/v1/models');return{ok:true,json:async()=>({data:[{id:'pixtral-test'}]})};});assert.equal(models[0].id,'pixtral-test');
+ const models=await listModels({provider:'mistral',key:'test'},async(url)=>{assert.equal(url,'https://api.mistral.ai/v1/models');return{ok:true,json:async()=>({data:[{id:'pixtral-test'},{id:'org/vision-instruct'}]})};});assert.deepEqual(models.map(m=>m.id),['pixtral-test','org/vision-instruct']);
 });
 test('custom endpoint rejects credentials, non-http protocols and unacknowledged public HTTP',()=>{
  for(const url of ['file:///test','https://key@example.com/v1','https://example.com/v1?key=test','http://example.com/v1'])assert.throws(()=>baseUrl({provider:'custom',baseUrl:url}));

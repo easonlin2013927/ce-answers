@@ -112,7 +112,7 @@ async function listModels(input, fetchImpl = fetch, options = {}) {
           if (id && !/embedding|tts|image|video|robotics/i.test(id)) models.set(id, { id, name: model.displayName || id });
         }
       } else {
-        for (const model of data.data || []) if (typeof model.id === 'string' && (input.provider !== 'openai' || /^(gpt-|o[134](?:-|$)|chatgpt-)/.test(model.id)) && !/audio|realtime|transcribe|tts|instruct|search/i.test(model.id)) models.set(model.id, { id: model.id, name: model.display_name || model.id });
+        for (const model of data.data || []) if (typeof model.id === 'string' && (input.provider !== 'openai' || /^(gpt-|o[134](?:-|$)|chatgpt-)/.test(model.id)) && !/audio|realtime|transcribe|tts|embedding|rerank|image-|video|flux/i.test(model.id) && (input.provider!=='openai' || !/instruct|search/i.test(model.id))) models.set(model.id, { id: model.id, name: model.display_name || model.id });
       }
       const token = input.provider === 'gemini' ? data.nextPageToken : input.provider === 'claude' && data.has_more ? data.last_id : null;
       if (!token) break;

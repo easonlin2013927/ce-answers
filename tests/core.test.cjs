@@ -7,6 +7,13 @@ const { answerImage, testConnection } = require('../electron/providers.cjs');
 const { SettingsStore, validateSettings, DEFAULTS } = require('../electron/settings.cjs');
 const input = { provider: 'openai', model: 'test-model', key: 'secret-key', image: 'aW1hZ2U=' };
 const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+test('Gemini error diagnostics distinguish bad keys and unavailable models without echoing payloads', async () => {
+  await assert.rejects(testConnection({ ...input, provider: 'gemini' }, async () => response({ error: { details: [{ reason: 'API_KEY_INVALID' }], message: input.key } }, 400)), /金鑰無效/);
+  await assert.rejects(testConnection({ ...input, provider: 'gemini' }, async () => response({}, 404)), /模型不存在/);
+});
+test('Gemini connection check accepts an exhausted thinking budget as successful connectivity', async () => {
+  assert.equal(await testConnection({ ...input, provider: 'gemini' }, async () => response({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [] } }] })), true);
+});
 
 test('OpenAI sends screenshot to Responses API and extracts text', async () => {
   const result = await answerImage(input, async (url, options) => {

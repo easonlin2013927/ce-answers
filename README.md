@@ -11,7 +11,7 @@ Windows 桌面 AI 解題助手。按 **Ctrl+Enter** 擷取滑鼠所在的螢幕�
 
 ## 下載與安裝
 
-前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.0`，解壓縮並執行 `ce-answers-Setup-0.1.0.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
+前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.1`，解壓縮並執行 `ce-answers-Setup-0.1.1.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
 
 支援 Windows 10/11 x64。安裝後開啟設定精靈，選擇快捷鍵、填入支援圖片模型的 API key，完成資料傳送說明。關閉視窗會繼續常駐，可從系統匣結束程式。通知被勿擾模式隱藏時，可打開「本次答案」。
 

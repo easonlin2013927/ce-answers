@@ -46,12 +46,22 @@ async function request(input, probe, fetchImpl = fetch) {
   try {
     const result = await fetchImpl(config.url, { method: 'POST', headers: config.headers, body: JSON.stringify(config.body), signal: controller.signal, redirect: 'error' });
     if (!result.ok) {
+      if (input.provider === 'gemini') {
+        let details;
+        try { details = await result.json(); } catch {}
+        const reasons = Array.isArray(details?.error?.details) ? details.error.details.map(d => d.reason) : [];
+        if (reasons.includes('API_KEY_INVALID') || reasons.includes('API_KEY_EXPIRED')) throw new ProviderError('Gemini 金鑰無效或已過期（HTTP ' + result.status + '）。請確認使用 Google AI Studio 的 API key。');
+        if (result.status === 404) throw new ProviderError('Gemini 模型不存在或已停止提供（HTTP 404），請在 AI Studio 確認可用模型後修改模型名稱。');
+        if (result.status === 403) throw new ProviderError('Gemini 拒絕存取（HTTP 403）。請確認專案權限、金鑰限制、地區與帳戶驗證狀態。');
+        if (result.status === 400) throw new ProviderError('Gemini 不接受此請求（HTTP 400）。請確認 API key、模型名稱與專案帳單／地區設定。');
+      }
       if (result.status === 401 || result.status === 403) throw new ProviderError('API key 無效或沒有此模型的使用權限，請檢查供應商設定。');
       if (result.status === 429) throw new ProviderError('API 額度不足或請求頻率過高，請檢查帳戶額度後稍後重試。');
       if (result.status === 400 || result.status === 404) throw new ProviderError('供應商不接受此請求，請確認模型名稱及圖片支援。');
       throw new ProviderError('AI 供應商暫時無法處理請求，請稍後重試。');
     }
     const data = await result.json();
+    if (probe && input.provider === 'gemini' && data.candidates?.some(c => ['STOP', 'MAX_TOKENS'].includes(c.finishReason))) return 'OK';
     const raw = extractText(input.provider, data);
     if (typeof raw !== 'string' || !raw.trim()) throw new ProviderError('AI 沒有回傳可顯示的答案；可能受到內容限制或輸出長度限制。請換模型或重試。');
     // Never forward a credential even if a provider unexpectedly echoes it.

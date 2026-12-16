@@ -29,7 +29,7 @@ jobs:
         run: npx electron scripts/smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ce-answers-windows-v0.1.0
+          name: ce-answers-windows-v0.1.1
           path: |
             release/*.exe
             release/screenshots/*.png
@@ -40,9 +40,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.1.0 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.1.1 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.0 · Windows" --notes "First Windows preview. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
+            gh release create v0.1.1 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.1 · Windows" --notes "Hotkey modifier feedback and Gemini connection diagnostics. Unsigned x64 installer. Bring your own OpenAI, Gemini or Claude API key."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload v0.1.0 release/*.exe --repo "${{ github.repository }}" --clobber
+          gh release upload v0.1.1 release/*.exe --repo "${{ github.repository }}" --clobber

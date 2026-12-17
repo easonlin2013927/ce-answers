@@ -65,5 +65,5 @@ jobs:
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          gh release view v0.1.12 --repo "$REPO" || gh release create v0.1.12 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.12 · Windows & macOS" --notes "Free ad-hoc signed Mac preview for Apple Silicon and Intel. macOS 13+. Manual updates. Screen-recording consent required."
-          gh release upload v0.1.12 packages/*.dmg packages/*.zip --repo "$REPO" --clobber
+          gh release view v0.1.13 --repo "$REPO" || gh release create v0.1.13 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.13 · Windows & macOS" --notes "Mac answer notification and permission fixes for issues #1 and #2. macOS 13+. Manual updates. Screen-recording consent required."
+          gh release upload v0.1.13 packages/*.dmg packages/*.zip --repo "$REPO" --clobber

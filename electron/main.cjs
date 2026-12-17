@@ -10,6 +10,9 @@ const { ShortcutManager } = require('./shortcut.cjs');
 const { TrayActivity, makeSpinnerFrames } = require('./tray-activity.cjs');
 const {HistoryStore}=require('./history.cjs');
 let history;
+const {AnswerToast}=require('./answer-toast.cjs');
+const {requestScreenPermission}=require('./screen-permission.cjs');
+let answerToast;
 let activity;
 let updates,modelJob=false;
 const { UpdateController }=require('./updates.cjs');
@@ -27,6 +30,7 @@ app.whenReady().then(() => {
   history=new HistoryStore(path.join(app.getPath('userData'),'history'),safeStorage);
   shortcuts = new ShortcutManager(globalShortcut, () => solve());
   createWindow();
+  if(isMac)answerToast=new AnswerToast(require('electron'),()=>{show();win.webContents.send('ce:answer',{openHistory:true});});
   const updateChanged=state=>{if(!win.isDestroyed())win.webContents.send('ce:update',state);};
   if(isMac){const {ManualMacUpdates}=require('./mac-updates.cjs');updates=new ManualMacUpdates(app.getVersion(),updateChanged,()=>shell.openExternal('https://github.com/easonlin2013927/ce-answers/releases/latest'));}
   else {
@@ -49,7 +53,7 @@ app.whenReady().then(() => {
     if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
     try {
       if(method==='getScreenPermission')return {ok:true,data:isMac?systemPreferences.getMediaAccessStatus('screen'):'granted'};
-      if(method==='requestScreenPermission'){if(isMac && systemPreferences.getMediaAccessStatus('screen')==='not-determined')await desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:1,height:1}});return {ok:true,data:isMac?systemPreferences.getMediaAccessStatus('screen'):'granted'};}
+      if(method==='requestScreenPermission')return {ok:true,data:isMac?await requestScreenPermission({status:()=>systemPreferences.getMediaAccessStatus('screen'),capture:()=>desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:1,height:1}}),openSettings:()=>shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')}):{status:'granted'}};
       if(method==='openScreenPermission'){if(isMac)await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');return {ok:true};}
       if(method==='openProjectLink'){
         const links={project:'https://github.com/easonlin2013927/ce-answers',issues:'https://github.com/easonlin2013927/ce-answers/issues/new?template=bug_report.yml&version='+encodeURIComponent(app.getVersion()),feedback:'https://github.com/easonlin2013927/ce-answers/issues/new/choose',releases:'https://github.com/easonlin2013927/ce-answers/releases/latest'};
@@ -65,6 +69,7 @@ app.whenReady().then(() => {
       if (method === 'downloadUpdate') return {ok:true,data:await updates.download()};
       if (method === 'installUpdate') {if(busy || modelJob)throw new Error('請等待目前的解題或模型驗證完成再安裝。');updates.install();return {ok:true};}
       if (method === 'saveSettings') {
+        if(isMac && input.setupComplete && !store.settings.setupComplete && systemPreferences.getMediaAccessStatus('screen')!=='granted')throw new Error('請先允許 Mac 螢幕錄製權限，再完成設定。');
         const result = shortcuts.change(input.shortcut, () => store.save(input));
         app.setLoginItemSettings({ openAtLogin: result.autoLaunch });
         return { ok: true, data: result };
@@ -99,6 +104,7 @@ function createWindow() {
 }
 function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { openHistory: true }); } }
 function notify(title, body) {
+  if(isMac){answerToast.show(title,body);return;}
   if (!Notification.isSupported()) return;
   const notification = new Notification({ icon: path.join(__dirname, '../build/icon.png'), title, body: body.slice(0, 220), silent: true });
   notification.on('click', show); notification.show();
@@ -106,6 +112,7 @@ function notify(title, body) {
 async function solve() {
   if (busy || paused) return;
   if (!store.settings.setupComplete || !store.settings.consent) { show(); return; }
+  answerToast?.dismiss();
   busy = true;
   const requestSettings={...store.settings};
   activity?.start('正在擷取螢幕');
@@ -128,6 +135,6 @@ async function solve() {
   } catch (error) { activity?.stop('解題失敗，請查看通知'); win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
   finally { busy = false; win?.webContents.send('ce:answer', { busy: false }); }
 }
-app.on('before-quit', () => { quitting = true; activity?.stop(); });
+app.on('before-quit', () => { quitting = true; answerToast?.dismiss(); activity?.stop(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {});

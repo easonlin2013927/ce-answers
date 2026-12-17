@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
     fs.writeFileSync('release/screenshots/setup.png', (await win.webContents.capturePage()).toPNG());
     await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b => b.textContent.includes('偏好設定')).click()`);
     await new Promise(resolve => setTimeout(resolve, 500));
-    const settings = await win.webContents.executeJavaScript(`document.body.innerText.includes('選擇你的 AI 搭檔') && document.body.innerText.includes('登入 Windows')`);
+    const settings = await win.webContents.executeJavaScript(`document.body.innerText.includes('選擇你的 AI 搭檔') && document.body.innerText.includes('登入系統')`);
     if (!settings) throw new Error('Settings page missing');
     const emptyModels = await win.webContents.executeJavaScript(`(() => {
       const select = document.querySelector('select[aria-label="可用模型"]');
@@ -81,3 +81,4 @@ app.whenReady().then(async () => {
     clearTimeout(timeout); app.exit(0);
   } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1); }
 });
+

@@ -8,7 +8,7 @@ function validShortcut(value) {
   if (typeof value !== 'string' || value.length > 80) return false;
   const parts = value.split('+');
   const key = parts.pop();
-  return parts.length > 0 && parts.length < 4 && new Set(parts).size === parts.length && parts.every(p => ['Control', 'Alt', 'Shift', 'Super'].includes(p)) && parts.some(p => p !== 'Shift') && /^(?:[A-Z0-9]|Enter|Space|F(?:[1-9]|1[0-9]|2[0-4])|Up|Down|Left|Right)$/.test(key);
+  return parts.length > 0 && parts.length < 4 && new Set(parts).size === parts.length && parts.every(p => ['Control', 'Alt', 'Shift', 'Super', 'Command'].includes(p)) && parts.some(p => p !== 'Shift') && /^(?:[A-Z0-9]|Enter|Space|F(?:[1-9]|1[0-9]|2[0-4])|Up|Down|Left|Right)$/.test(key);
 }
 function validateSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('設定格式無效。');
@@ -55,7 +55,7 @@ class SettingsStore {
     if (input.apiKey !== undefined && (typeof input.apiKey !== 'string' || input.apiKey.length > 4096 || /[\r\n]/.test(input.apiKey))) throw new Error('API key 格式無效。');
     const key = input.apiKey?.trim();
     if (key) {
-      if (!this.crypto.isEncryptionAvailable()) throw new Error('Windows 加密服務無法使用，API key 尚未保存。請重新登入 Windows 後重試。');
+      if (!this.crypto.isEncryptionAvailable()) throw new Error('系統加密服務無法使用，API key 尚未保存。請重新登入系統 後重試。');
       keys[settings.provider] = this.crypto.encryptString(key).toString('base64');
     }
     if (input.removeKey === true) delete keys[settings.provider];

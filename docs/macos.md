@@ -1,0 +1,23 @@
+# 免費 Mac 預覽版
+
+支援 macOS 13 或以上。Apple Silicon（M 系列）下載 `mac-arm64.dmg`；Intel Mac 下載 `mac-x64.dmg`。另提供相同架構的 ZIP。
+
+## 安裝與第一次啟動
+
+1. 下載符合晶片的 DMG，開啟並將 ce-answers 拖到 Applications。
+2. 本版採免費 ad-hoc 簽章，未使用 Apple Developer ID 或 Apple 公證。若被系統阻擋，請依 [Apple 的說明](https://support.apple.com/en-us/102445)，在「系統設定 → 隱私權與安全性」核准「仍要打開」。公司或學校管理的 Mac 可能不允許這樣開啟。
+3. 開啟設定精靈，設定快捷鍵、供應商及模型。
+4. 在教學或偏好設定頁，點選「開啟螢幕錄製設定」，到「隱私權與安全性 → 螢幕與系統音訊錄製／螢幕錄製」允許 ce-answers。授權後結束並重開程式，再按「重新檢查權限」。
+5. 顯示題目後按 Ctrl+Enter；也可設定 ⌘ Command 組合鍵。選單列圖示會在解題時轉動。
+
+## 更新與資料
+
+Mac 版使用免費手動更新：在「程式更新」檢查版本，下載對應晶片的安裝包，從選單列結束程式，再替換 Applications 裡的 app。不要刪除 `~/Library/Application Support/ce-answers`；這裡保存設定和加密回答紀錄。
+
+金鑰和紀錄使用 macOS Keychain 所支援的系統加密。不同版本的 ad-hoc 簽章可能再次觸發 Keychain 授權，請勿選擇刪除或重設加密資料。Windows 的 DPAPI 加密檔不能直接複製到 Mac 使用。
+
+## 驗證範圍
+
+GitHub Actions 分別於 Apple Silicon 與 Intel runner 執行測試、打包、ad-hoc 簽章檢查和打包後啟動檢查。CI 不會替真人核准螢幕錄製，也不會呼叫付費 AI；實際截圖、通知、權限首次授權及更新後 Keychain 授權仍須在使用者的 Mac 驗證。
+
+建置：在 Mac 執行 `npm install`、`npm test`、`npm run dist:mac -- --arm64` 或 `--x64`。不需 Apple 開發者付費帳號。

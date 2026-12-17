@@ -16,8 +16,8 @@ body:
   - type: dropdown
     id: windows
     attributes:
-      label: Windows 版本
-      options: [Windows 11, Windows 10, 其他]
+      label: 作業系統
+      options: [Windows 11, Windows 10, macOS（Apple Silicon）, macOS（Intel）, 其他]
     validations:
       required: true
   - type: dropdown

@@ -29,3 +29,19 @@ nsis:
   createStartMenuShortcut: true
   runAfterFinish: true
   artifactName: ce-answers-Setup-${version}.${ext}
+mac:
+  target: [dmg, zip]
+  icon: build/icon.png
+  category: public.app-category.education
+  minimumSystemVersion: '13.0.0'
+  identity: '-'
+  notarize: false
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  artifactName: ce-answers-${version}-mac-${arch}.${ext}
+  extendInfo:
+    NSMicrophoneUsageDescription: ce-answers 不錄製麥克風音訊。
+    NSScreenCaptureUsageDescription: 按下快捷鍵後擷取螢幕題目，送至你選擇的 AI 服務以取得回答。
+dmg:
+  sign: false

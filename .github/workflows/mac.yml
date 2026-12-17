@@ -1,0 +1,69 @@
+name: macOS packages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            directory: mac-arm64
+          - runner: macos-15-intel
+            arch: x64
+            directory: mac
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - run: git init --object-format=sha256 .
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run dist:mac -- --${{ matrix.arch }}
+      - name: Verify ad-hoc signature and packaged startup
+        timeout-minutes: 3
+        env:
+          CE_MAC_SMOKE: '1'
+        run: |
+          codesign --verify --deep --strict "release/${{ matrix.directory }}/ce-answers.app"
+          "release/${{ matrix.directory }}/ce-answers.app/Contents/MacOS/ce-answers"
+          test -f "release/mac-smoke-${{ matrix.arch }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ce-answers-mac-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/mac-smoke-*.json
+          if-no-files-found: error
+  publish:
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ce-answers-mac-*
+          merge-multiple: true
+          path: packages
+      - name: Add Mac downloads to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          gh release view v0.1.12 --repo "$REPO" || gh release create v0.1.12 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.12 · Windows & macOS" --notes "Free ad-hoc signed Mac preview for Apple Silicon and Intel. macOS 13+. Manual updates. Screen-recording consent required."
+          gh release upload v0.1.12 packages/*.dmg packages/*.zip --repo "$REPO" --clobber

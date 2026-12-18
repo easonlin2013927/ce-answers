@@ -12,6 +12,43 @@ test('interactive answer requests stop at the configured deadline', async () => 
     options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   }), { timeoutMs: 10 }), /逾時/);
 });
+test('fast answer asks for concise output and only adjusts supported reasoning models',async()=>{
+ for(const [model,effort] of [['gpt-5','low'],['gpt-5-mini','low'],['gpt-4.1-mini',undefined],['gpt-5-pro',undefined]]){
+  await answerImage({...input,model},async(_url,options)=>{
+   const body=JSON.parse(options.body);
+   assert.match(body.input[0].content[0].text,/只列答案/);
+   assert.equal(body.reasoning?.effort,effort);
+   assert.equal(body.input[0].content[1].detail,'high');
+   return response({output:[{content:[{type:'output_text',text:'答案：5'}]}]});
+  });
+ }
+ await answerImage({...input,fastAnswers:false},async(_url,options)=>{
+  assert.match(JSON.parse(options.body).input[0].content[0].text,/三個簡短步驟/);
+  return response({output:[{content:[{type:'output_text',text:'答案：5'}]}]});
+ });
+});
+test('older settings enable fast answers without losing existing preferences',()=>{
+ const {fastAnswers,...older}=DEFAULTS;
+ assert.equal(validateSettings(older).fastAnswers,true);
+ assert.equal(validateSettings({...older,fastAnswers:false}).fastAnswers,false);
+ assert.throws(()=>validateSettings({...older,fastAnswers:'yes'}));
+});
+test('Gemini uses minimal or low thinking only for known compatible models in fast mode',async()=>{
+ for(const [model,thinking] of [['gemini-3-flash-preview',{thinkingLevel:'MINIMAL'}],['gemini-3.1-pro-preview',{thinkingLevel:'LOW'}],['gemini-2.5-flash',{thinkingBudget:0}],['gemini-unknown',undefined]]){
+  let config;
+  await answerImage({...input,provider:'gemini',model},async(_url,options)=>{
+   config=JSON.parse(options.body).generationConfig;
+   return response({candidates:[{content:{parts:[{text:'答案：5'}]}}]});
+  });
+  assert.deepEqual(config.thinkingConfig,thinking);
+ }
+ let config;
+ await answerImage({...input,provider:'gemini',model:'gemini-3-flash-preview',fastAnswers:false},async(_url,options)=>{
+  config=JSON.parse(options.body).generationConfig;
+  return response({candidates:[{content:{parts:[{text:'答案：5'}]}}]});
+ });
+ assert.equal(config.thinkingConfig,undefined);
+});
 test('fetch available Gemini models filters unsupported methods and follows pagination', async () => {
   const { listModels } = require('../electron/providers.cjs');
   let calls = 0;

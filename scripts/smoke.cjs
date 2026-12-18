@@ -48,6 +48,8 @@ app.whenReady().then(async () => {
     await new Promise(resolve=>setTimeout(resolve,700));
     const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('程式更新')) && !document.body.innerText.includes('檢查更新') && document.querySelector('.app-logo').naturalWidth>0`);
     if(!completedSetup)throw new Error('Completed setup navigation or update panel missing');
+    const fastDefault=await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('label')).some(label=>label.textContent.includes('快速回答') && label.querySelector('input')?.checked)`);
+    if(!fastDefault)throw new Error('Fast answer setting missing or not enabled');
     const {HistoryStore}=require('../electron/history.cjs');
     const {safeStorage}=require('electron');
     const historyStore=new HistoryStore(path.join(app.getPath('userData'),'history'),safeStorage);
@@ -58,6 +60,24 @@ app.whenReady().then(async () => {
     if(!historyVisible)throw new Error('Persistent answer history not displayed');
     const removed=await win.webContents.executeJavaScript(`window.ce.call('deleteHistory',${JSON.stringify(sample.id)})`);
     if(!removed.ok || historyStore.list().total!==0)throw new Error('History delete did not persist');
+    historyStore.add({answer:'bulk delete sample',provider:'custom',model:'ci-vision',image:'aW1hZ2U='});
+    const unconfirmed=await win.webContents.executeJavaScript(`window.ce.call('deleteAllHistory')`);
+    if(unconfirmed.ok || historyStore.list().total!==1)throw new Error('Bulk deletion accepted without confirmation');
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('偏好設定')).click()`);
+    await new Promise(resolve=>setTimeout(resolve,150));
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('回答紀錄')).click()`);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='全部刪除').click()`);
+    const confirmation=await win.webContents.executeJavaScript(`document.querySelector('[role=alert]')?.textContent.includes('無法復原')`);
+    if(!confirmation || historyStore.list().total!==1)throw new Error('Bulk delete confirmation missing');
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[role=alert] button')).find(b=>b.textContent==='取消').click()`);
+    if(historyStore.list().total!==1)throw new Error('Cancel deleted history');
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='全部刪除').click()`);
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='確認全部刪除').click()`);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    if(historyStore.list().total!==0)throw new Error('Bulk deletion did not persist');
+    const cleared=await win.webContents.executeJavaScript(`document.body.innerText.includes('共 0 筆') && !document.body.innerText.includes('bulk delete sample')`);
+    if(!cleared)throw new Error('Bulk deletion left stale UI');
     fs.writeFileSync('release/screenshots/settings.png', (await win.webContents.capturePage()).toPNG());
     await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('程式更新')).click()`);
     await new Promise(resolve=>setTimeout(resolve,300));
@@ -81,4 +101,3 @@ app.whenReady().then(async () => {
     clearTimeout(timeout); app.exit(0);
   } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1); }
 });
-

@@ -81,5 +81,5 @@ jobs:
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          gh release view v0.1.14 --repo "$REPO" || gh release create v0.1.14 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.14 · Windows & macOS" --notes "Universal Apple Silicon and Intel package, archive architecture audits, macOS 12 minimum. macOS 12+. Manual updates. Screen-recording consent required."
-          gh release upload v0.1.14 packages/*.dmg packages/*.zip --repo "$REPO" --clobber
+          gh release view v0.1.15 --repo "$REPO" || gh release create v0.1.15 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.15 · Windows & macOS" --notes "Fast concise answers and supported low-thinking controls. Three-second target is not guaranteed or benchmarked. Measured capture/AI timings and confirmed deletion of all history/screenshots. macOS 12+, manual updates, screen-recording consent required."
+          gh release upload v0.1.15 packages/*.dmg packages/*.zip --repo "$REPO" --clobber

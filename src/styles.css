@@ -3,3 +3,5 @@
 select{width:100%;padding:12px;border:1px solid #354650;border-radius:7px;background:#0d1820;color:#e3eff1;margin-top:9px}select:disabled{opacity:.6}
 .app-logo{width:36px;height:36px;flex-shrink:0}.update-logo{width:64px;height:64px;flex-shrink:0}
 .history-list{display:grid;gap:12px}.history-row{display:flex;gap:12px;align-items:center;border:1px solid #30434c;border-radius:10px;padding:14px;flex-wrap:wrap}.history-open{flex:1;min-width:180px;border:0;background:none;color:#e2f1f4;text-align:left;overflow-wrap:anywhere}.history-open strong{display:block;font-size:13px;font-weight:500;white-space:pre-wrap}.history-open small{display:block;color:#88a2af;font-size:10px;margin-top:10px}.history-pages{display:flex;justify-content:space-between;align-items:center;margin-top:20px}.history-image{display:block;width:100%;height:auto;margin-top:14px;border-radius:8px}summary{cursor:pointer;color:#8be5c8;margin-top:14px}
+
+.history-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}.history-actions button+button{margin-left:10px}.secondary.danger{color:#ffc1ba;border:1px solid #77504d}.secondary.danger:hover{background:#492d30}

@@ -63,6 +63,12 @@ app.whenReady().then(() => {
       if(method==='listHistory')return {ok:true,data:history.list(input ?? 0)};
       if(method==='getHistory')return {ok:true,data:history.get(input)};
       if(method==='deleteHistory'){history.remove(input);lastAnswer='';return {ok:true};}
+      if(method==='deleteAllHistory'){
+        if(input?.confirm!==true)throw new Error('請先確認全部刪除。');
+        if(busy)throw new Error('請等待目前解題完成，再全部刪除。');
+        const deleted=history.removeAll();lastAnswer='';answerToast?.dismiss();
+        win.webContents.send('ce:answer',{cleared:true});return {ok:true,data:{deleted}};
+      }
       if (method === 'getSettings') return { ok: true, data: { ...store.getPublic(), appVersion:app.getVersion(),platform:process.platform } };
       if (method === 'getUpdateState') return {ok:true,data:updates.state};
       if (method === 'checkUpdates') return {ok:true,data:await updates.check()};
@@ -114,6 +120,7 @@ async function solve() {
   if (!store.settings.setupComplete || !store.settings.consent) { show(); return; }
   answerToast?.dismiss();
   busy = true;
+  const started=performance.now();
   const requestSettings={...store.settings};
   activity?.start('正在擷取螢幕');
   win?.webContents.send('ce:answer', { busy: true });
@@ -126,12 +133,15 @@ async function solve() {
     if (!source || source.thumbnail.isEmpty()) throw new Error('無法擷取此螢幕，請重新開啟程式後重試。');
     activity?.phase('AI 正在解題，請稍候');
     const capturedImage=source.thumbnail.toJPEG(80).toString('base64');
+    const captured=performance.now();
     lastAnswer = await answerImage({ ...requestSettings, key: store.getKey(requestSettings.provider), image: capturedImage }, undefined, { timeoutMs: 30000 });
+    const answered=performance.now();
+    const timings={captureMs:Math.round(captured-started),aiMs:Math.round(answered-captured),totalMs:Math.round(answered-started)};
+    notify(`ce-answers · 答案已準備好（${(timings.totalMs/1000).toFixed(1)} 秒）`, lastAnswer);
     let unsaved=false;
-    try{history.add({answer:lastAnswer,provider:requestSettings.provider,model:requestSettings.model,image:capturedImage});}catch{unsaved=true;}
+    try{history.add({answer:lastAnswer,provider:requestSettings.provider,model:requestSettings.model,image:capturedImage,timings});}catch{unsaved=true;}
     activity?.stop(unsaved?'回答已取得，但紀錄保存失敗':'答案已完成');
     win?.webContents.send('ce:answer', { text: lastAnswer,unsaved,...(unsaved?{error:'回答已取得，但無法保存紀錄。請檢查磁碟與 系統加密服務，並先複製此回答。'}:{}) });
-    notify('ce-answers · 答案已準備好', lastAnswer);
   } catch (error) { activity?.stop('解題失敗，請查看通知'); win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
   finally { busy = false; win?.webContents.send('ce:answer', { busy: false }); }
 }

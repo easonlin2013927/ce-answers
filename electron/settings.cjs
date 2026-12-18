@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PROVIDERS, baseUrl, validModel } = require('./provider-config.cjs');
 
-const DEFAULTS = Object.freeze({ shortcut: 'Control+Enter', provider: 'openai', model: 'gpt-4.1-mini', autoLaunch: false, consent: false, setupComplete: false, baseUrl: '', allowInsecureHttp: false });
+const DEFAULTS = Object.freeze({ shortcut: 'Control+Enter', provider: 'openai', model: 'gpt-4.1-mini', fastAnswers: true, autoLaunch: false, consent: false, setupComplete: false, baseUrl: '', allowInsecureHttp: false });
 function validShortcut(value) {
   if (typeof value !== 'string' || value.length > 80) return false;
   const parts = value.split('+');
@@ -12,13 +12,13 @@ function validShortcut(value) {
 }
 function validateSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('設定格式無效。');
-  input={...input,baseUrl:input.baseUrl ?? '',allowInsecureHttp:input.allowInsecureHttp ?? false};
+  input={...input,fastAnswers:input.fastAnswers ?? true,baseUrl:input.baseUrl ?? '',allowInsecureHttp:input.allowInsecureHttp ?? false};
   if(input.provider==='custom')input.baseUrl=baseUrl(input);
   if(typeof input.allowInsecureHttp!=='boolean')throw new Error('HTTP 設定格式無效。');
   if (!validShortcut(input.shortcut)) throw new Error('快捷鍵需包含 Ctrl、Alt 或 Win，搭配字母、數字、方向鍵、Enter、Space 或 F1–F24。');
   if (!Object.hasOwn(PROVIDERS, input.provider)) throw new Error('請選擇支援的 AI 供應商。');
   if (!validModel(input.model)) throw new Error('模型名稱格式無效。');
-  for (const field of ['autoLaunch', 'consent', 'setupComplete']) if (typeof input[field] !== 'boolean') throw new Error('設定格式無效。');
+  for (const field of ['fastAnswers', 'autoLaunch', 'consent', 'setupComplete']) if (typeof input[field] !== 'boolean') throw new Error('設定格式無效。');
   if (input.setupComplete && !input.consent) throw new Error('請先同意將截圖傳送至所選 AI 供應商。');
   return Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, input[k]]));
 }

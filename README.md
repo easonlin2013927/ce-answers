@@ -13,7 +13,7 @@ Windows／macOS 桌面 AI 解題助手。按 **Ctrl+Enter** 擷取滑鼠所在�
 
 ## 下載與安裝
 
-前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.13`，解壓縮並執行 `ce-answers-Setup-0.1.13.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
+前往此儲存庫的 **Actions → Windows installer → 成功的執行 → Artifacts**，下載 `ce-answers-windows-v0.1.14`，解壓縮並執行 `ce-answers-Setup-0.1.14.exe`。僅在建置成功後才有安裝檔。本版未簽署，Windows 可能顯示未知發行者。
 
 支援 Windows 10/11 x64。安裝後開啟設定精靈，選擇快捷鍵、填入支援圖片模型的 API key，完成資料傳送說明。關閉視窗會繼續常駐，可從系統匣結束程式。通知被勿擾模式隱藏時，可打開「回答紀錄」。
 
@@ -42,7 +42,7 @@ npm run dist:win
 
 按下解題快捷鍵後，系統匣圖示會立即轉動，提示顯示擷取或 AI 解題狀態，成功與失敗時停止。Windows 決定圖示位置；若在隱藏圖示區，可從工作列的向上箭頭將 ce-answers 拖到 OneDrive 附近。截圖上限為 1920×1080，回答先給答案再簡短說明；AI 請求最多等待 30 秒，實際速度受模型與網路影響。
 
-## v0.1.13
+## v0.1.14
 偏好設定提供「檢查更新 → 下載更新 → 安裝更新並重新啟動」，下載進度由更新器回報。只在使用者選擇安裝後重新啟動，保留 userData 設定。v0.1.5 與更早版本需手動安裝一次本版，之後即可使用更新功能。
 完成設定後隱藏「開始使用」。抓取模型時會開啟獨立進度視窗，顯示取得清單、圖片驗證、完成數量及結果；先前的 20 秒限時及最多 12 個模型限制維持。
 
@@ -56,8 +56,10 @@ Logo 向量原稿及色彩規範請見 [視覺識別](docs/brand.md)。程式更
 提供 16 個連線選項，包含 Agnes AI、各地雲端服務、Ollama、LM Studio 與自訂 OpenAI 相容 API。自架 API 可不填金鑰，支援 VM／區域網路位址；只有圖片測試通過的模型才列出。設定方式與各家文件請見 [供應商指南](docs/providers.md)。
 
 ## 回答紀錄
-從 v0.1.13 起，成功取得的回答會自動保存在 Windows userData/history 中，包含當時的題目截圖、時間、供應商、模型與完整回答。截圖與文字使用 Windows 加密，不會隨重開或正常更新自動刪除。每頁顯示 30 筆，只在查看單筆時讀取截圖。
+從 v0.1.14 起，成功取得的回答會自動保存在 Windows userData/history 中，包含當時的題目截圖、時間、供應商、模型與完整回答。截圖與文字使用 Windows 加密，不會隨重開或正常更新自動刪除。每頁顯示 30 筆，只在查看單筆時讀取截圖。
 每筆的「刪除 → 確認刪除」會移除回答與截圖。不提供自動到期清理。若磁碟寫入或加密失敗，會顯示未保存的回答與錯誤提示；請先複製內容。舊版關閉後已清除的答案無法還原。
 
 ## Mac 預覽版
-提供 macOS 13+ 的 Apple Silicon（arm64）與 Intel（x64）DMG／ZIP。採免費 ad-hoc 簽章，未經 Apple Developer ID 公證；首次開啟需要使用者依系統設定核准，並允許螢幕錄製。Mac 採手動下載更新。詳見 [Mac 安裝、權限及更新指南](docs/macos.md)。
+提供 macOS 12+ 的 Apple Silicon（arm64）與 Intel（x64）DMG／ZIP。採免費 ad-hoc 簽章，未經 Apple Developer ID 公證；首次開啟需要使用者依系統設定核准，並允許螢幕錄製。Mac 採手動下載更新。詳見 [Mac 安裝、權限及更新指南](docs/macos.md)。
+
+Mac 使用者建議優先下載 **mac-universal.dmg 通用版**，同時含 Apple Silicon 與 Intel 原生架構。發布前會直接檢查 DMG／ZIP 裡的主程式、Framework、Helper 架構，避免只靠檔名判斷。macOS 11 不受目前執行環境支援。

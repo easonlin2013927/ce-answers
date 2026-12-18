@@ -17,6 +17,9 @@ jobs:
           - runner: macos-15-intel
             arch: x64
             directory: mac
+          - runner: macos-15
+            arch: universal
+            directory: mac-universal
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -37,9 +40,22 @@ jobs:
         env:
           CE_MAC_SMOKE: '1'
         run: |
+          node scripts/verify-mac.cjs "release/${{ matrix.directory }}/ce-answers.app" "${{ matrix.arch }}"
           codesign --verify --deep --strict "release/${{ matrix.directory }}/ce-answers.app"
           "release/${{ matrix.directory }}/ce-answers.app/Contents/MacOS/ce-answers"
-          test -f "release/mac-smoke-${{ matrix.arch }}.json"
+          test -f "release/mac-smoke-$(node -p process.arch).json"
+      - name: Inspect the packaged DMG and ZIP contents
+        run: |
+          DMG=$(find release -maxdepth 1 -name '*-mac-${{ matrix.arch }}.dmg' -print -quit)
+          ZIP=$(find release -maxdepth 1 -name '*-mac-${{ matrix.arch }}.zip' -print -quit)
+          MOUNT="$RUNNER_TEMP/ce-dmg-${{ matrix.arch }}"
+          UNZIP="$RUNNER_TEMP/ce-zip-${{ matrix.arch }}"
+          mkdir -p "$MOUNT" "$UNZIP"
+          hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$MOUNT"
+          trap 'hdiutil detach "$MOUNT"' EXIT
+          node scripts/verify-mac.cjs "$MOUNT/ce-answers.app" "${{ matrix.arch }}"
+          ditto -x -k "$ZIP" "$UNZIP"
+          node scripts/verify-mac.cjs "$UNZIP/ce-answers.app" "${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ce-answers-mac-${{ matrix.arch }}
@@ -65,5 +81,5 @@ jobs:
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          gh release view v0.1.13 --repo "$REPO" || gh release create v0.1.13 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.13 · Windows & macOS" --notes "Mac answer notification and permission fixes for issues #1 and #2. macOS 13+. Manual updates. Screen-recording consent required."
-          gh release upload v0.1.13 packages/*.dmg packages/*.zip --repo "$REPO" --clobber
+          gh release view v0.1.14 --repo "$REPO" || gh release create v0.1.14 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.14 · Windows & macOS" --notes "Universal Apple Silicon and Intel package, archive architecture audits, macOS 12 minimum. macOS 12+. Manual updates. Screen-recording consent required."
+          gh release upload v0.1.14 packages/*.dmg packages/*.zip --repo "$REPO" --clobber

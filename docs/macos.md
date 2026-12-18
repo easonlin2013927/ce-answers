@@ -27,6 +27,7 @@ GitHub Actions 分別於 Apple Silicon 與 Intel runner 執行測試、打包、
 免費 ad-hoc Mac 版使用應用程式自己的桌面回答通知，不依賴 macOS 原生通知橫幅。答案完成後顯示於游標所在螢幕右下角，不搶焦點，15 秒後收起；可關閉或開啟回答紀錄。這類提示不會留在系統通知中心。
 
 ## Apple Silicon 相容性檢查
+如果提示「macOS 28 將無法使用」，這是 Intel 程式依賴 Rosetta 的相容性警告。Apple Silicon 使用者請結束舊程式，安裝 Universal 或 arm64 版本，替換 Applications 裡的舊版；不要下載 x64。也請在 Finder 的「取得資訊」確認未勾選「使用 Rosetta 打開」（若有此選項）。參閱 [Apple 說明](https://support.apple.com/en-us/102527)。這不代表本版已在未來 macOS 28 完成相容性測試。
 Mac 安裝包的檔名不作為架構驗證依據。發布前會對主程式、Electron Framework 與 Helper 執行 lipo 架構檢查，並檢查最終 DMG／ZIP 裡的檔案。Universal 必須同時包含 arm64 與 x86_64。
 舊版最低系統設定為 macOS 13，現已移除這個過度限制；macOS 11 不受目前 Electron 支援。架構檢查與啟動測試在 macOS 15 runner 執行，不代表已於所有 macOS 12+ 系統實測。
 「架構不支援／系統版本不符」與「無法驗證開發者／程式受安全性阻擋」是不同問題；遇到錯誤請回報完整訊息、檔名、晶片與 macOS 版本。

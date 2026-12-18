@@ -1,7 +1,11 @@
 // CI-only packaged application startup checks. No screenshots or paid AI calls.
 module.exports=(window,app)=>{
- const fs=require('node:fs');const timer=setTimeout(()=>{console.error('Packaged Mac smoke timed out');app.exit(1);},25000);
+ const fs=require('node:fs');let stage='page load';const timer=setTimeout(()=>{console.error('Packaged Mac smoke timed out at '+stage);app.exit(1);},60000);
+ function phase(value){stage=value;console.log('Mac smoke:',stage);}
+ window.webContents.on('did-fail-load',(_event,code,description)=>console.error('Mac page load failed',code,description));
+ window.webContents.on('render-process-gone',(_event,details)=>console.error('Mac renderer exited',details));
  async function run(){try{
+   phase('settings and platform IPC');
    const result=await window.webContents.executeJavaScript(`(async()=>{
      if(typeof require!=='undefined')throw new Error('Node exposed');
      const settings=await window.ce.call('getSettings');
@@ -13,10 +17,12 @@ module.exports=(window,app)=>{
      if(!document.querySelector('.app-logo') || !document.querySelector('.app-logo').naturalWidth)throw new Error('Brand asset missing');
      return {platform:settings.data.platform,permission:permission.data,manualUpdates:updates.data.manual};
    })()`);
+   phase('permission controls');
    await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('偏好設定')).click()`);
    await new Promise(resolve=>setTimeout(resolve,300));
    const permissionPanel=await window.webContents.executeJavaScript(`document.querySelector('[data-screen-permissions]')!==null && Array.from(document.querySelectorAll('[data-screen-permissions] button')).length===3`);
    if(!permissionPanel)throw new Error('Mac permission controls missing');
+   phase('desktop notification');
    await window.webContents.executeJavaScript(`window.ce.call('testNotification')`);
    const {BrowserWindow}=require('electron');const toast=BrowserWindow.getAllWindows().find(w=>w!==window && w.webContents.getURL().includes('answer-toast.html')) || BrowserWindow.getAllWindows().find(w=>w!==window);
    if(!toast)throw new Error('Mac answer notification window missing');

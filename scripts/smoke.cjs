@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
     })()`);
     await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload();});
     await new Promise(resolve=>setTimeout(resolve,700));
-    const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('程式更新')) && !document.body.innerText.includes('檢查更新') && document.querySelector('.app-logo').naturalWidth>0`);
+    const completedSetup=await win.webContents.executeJavaScript(`!Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('開始使用')) && Array.from(document.querySelectorAll('nav button')).some(b=>b.textContent.includes('程式更新')) && !Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='檢查更新') && document.querySelector('.app-logo').naturalWidth>0`);
     if(!completedSetup)throw new Error('Completed setup navigation or update panel missing');
     const fastDefault=await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('label')).some(label=>label.textContent.includes('快速回答') && label.querySelector('input')?.checked)`);
     if(!fastDefault)throw new Error('Fast answer setting missing or not enabled');

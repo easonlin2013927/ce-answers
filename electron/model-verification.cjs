@@ -14,21 +14,22 @@ async function verifiedModels(input, fetchImpl = fetch, options = {}) {
   progress({stage:'取得模型清單',completed:0,total:0,passed:0});
   const candidates=await listModels(input,fetchImpl,{timeoutMs:Math.min(8000,timeoutMs)});
   const queue=candidates.slice(0,options.maxModels || 12);
-  const success=new Set(); let cursor=0, tested=0,completed=0;
+  const success=new Map(); let cursor=0, tested=0,completed=0,limitedByQuota=false;
   progress({stage:'開始圖片驗證',completed,total:queue.length,passed:0});
   async function worker() {
-    while(cursor<queue.length && Date.now()<deadline) {
+    while(cursor<queue.length && Date.now()<deadline && !limitedByQuota) {
       const model=queue[cursor++]; tested++;
       progress({stage:'傳送圖片並等待模型回覆',completed,total:queue.length,passed:success.size,model:model.id});
       try {
+        const started=Date.now();
         await probeImage({...input,model:model.id,image,mimeType:'image/png'},fetchImpl,Math.max(1,Math.min(options.probeTimeoutMs || 6000,deadline-Date.now())));
-        if(Date.now()<=deadline) success.add(model.id);
-      } catch { /* Failed and timed-out models are never selectable. */ }
+        if(Date.now()<=deadline) success.set(model.id,Date.now()-started);
+      } catch(error) { if(error.retryAfterMs){limitedByQuota=true;options.onRateLimit?.(error);} }
       completed++;
       progress({stage:'驗證模型',completed,total:queue.length,passed:success.size});
     }
   }
   await Promise.all(Array.from({length:Math.min(3,queue.length)},worker));
-  return { models:candidates.filter(m=>success.has(m.id)), tested,total:candidates.length, limited:tested<candidates.length };
+  return { models:candidates.filter(m=>success.has(m.id)).map(m=>({...m,latencyMs:success.get(m.id)})), tested,total:candidates.length, limited:tested<candidates.length,limitedByQuota };
 }
 module.exports={verifiedModels};

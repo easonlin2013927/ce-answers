@@ -13,7 +13,7 @@ module.exports=(window,app)=>{
      const updates=await window.ce.call('getUpdateState');
      if(!settings.ok || settings.data.platform!=='darwin')throw new Error('Mac platform missing');
      if(!permission.ok || typeof permission.data!=='string')throw new Error('Screen permission check unavailable');
-     if(!updates.ok || updates.data.manual!==true)throw new Error('Manual Mac updater missing');
+     if(!updates.ok || updates.data.manual!==false)throw new Error('Verified Mac updater missing');
      if(!document.querySelector('.app-logo') || !document.querySelector('.app-logo').naturalWidth)throw new Error('Brand asset missing');
      return {platform:settings.data.platform,permission:permission.data,manualUpdates:updates.data.manual};
    })()`);
@@ -33,7 +33,8 @@ module.exports=(window,app)=>{
    await toast.webContents.executeJavaScript(`window.ce.toastAction('dismiss')`);
    await new Promise(resolve=>setTimeout(resolve,100));
    if(!toast.isDestroyed())throw new Error('Mac answer notification cannot be dismissed');
-   result.desktopNotification=true;result.permissionControls=true;
+   await require('../scripts/workspace-smoke.cjs')(window,app);
+   result.desktopNotification=true;result.permissionControls=true;result.workspace=true;
    fs.mkdirSync('release',{recursive:true});fs.writeFileSync('release/mac-smoke-'+process.arch+'.json',JSON.stringify(result,null,2));
    console.log('Packaged Mac startup passed',JSON.stringify(result));clearTimeout(timer);app.exit(0);
  }catch(error){console.error(error.message);clearTimeout(timer);app.exit(1);}}

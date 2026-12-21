@@ -56,6 +56,11 @@ jobs:
           node scripts/verify-mac.cjs "$MOUNT/ce-answers.app" "${{ matrix.arch }}"
           ditto -x -k "$ZIP" "$UNZIP"
           node scripts/verify-mac.cjs "$UNZIP/ce-answers.app" "${{ matrix.arch }}"
+      - name: Verify real Mac update ZIP and transactional replacement
+        timeout-minutes: 4
+        run: |
+          ZIP=$(find release -maxdepth 1 -name '*-mac-${{ matrix.arch }}.zip' -print -quit)
+          node scripts/mac-update-smoke.cjs "$ZIP" "${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ce-answers-mac-${{ matrix.arch }}
@@ -81,5 +86,6 @@ jobs:
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          gh release view v0.1.15 --repo "$REPO" || gh release create v0.1.15 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.1.15 · Windows & macOS" --notes "Fast concise answers and supported low-thinking controls. Three-second target is not guaranteed or benchmarked. Measured capture/AI timings and confirmed deletion of all history/screenshots. macOS 12+, manual updates, screen-recording consent required."
-          gh release upload v0.1.15 packages/*.dmg packages/*.zip --repo "$REPO" --clobber
+          gh release view v0.2.0 --repo "$REPO" || gh release create v0.2.0 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.2.0 · Windows & macOS" --notes "Windows and Mac: region capture, quota cooldown, encrypted model verification cache, configurable desktop notifications, follow-up and practice, searchable favorites, measured model speed. Confirm before download and again before install. Mac verified ZIP replacement keeps the previous app. Older Mac versions need one manual upgrade. See docs/v0.2.0.md."
+          sha256sum packages/*.zip | sed 's@  packages/@  @' > packages/SHA256SUMS
+          gh release upload v0.2.0 packages/*.dmg packages/*.zip packages/SHA256SUMS --repo "$REPO" --clobber

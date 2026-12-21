@@ -97,6 +97,7 @@ app.whenReady().then(async () => {
     if(!progressUI)throw new Error('Model progress window does not reflect actual counts');
     progress.finish({stage:'驗證完成'});child.close();
     fs.writeFileSync('release/screenshots/updates.png', (await win.webContents.capturePage()).toPNG());
+    await require('./workspace-smoke.cjs')(win,app);
     console.log('Desktop smoke passed: wizard, settings, isolated renderer and safe bridge.');
     clearTimeout(timeout); app.exit(0);
   } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1); }

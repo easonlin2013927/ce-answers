@@ -1,5 +1,7 @@
 # 免費 Mac 預覽版
 
+v0.2.0 起提供程式內下載與確認後安裝，舊版需先手動升級一次。下文的手動方式仍可作為備援；新版流程及注意事項見 [v0.2.0 說明](v0.2.0.md)。
+
 支援 macOS 12 或以上（Electron 執行環境的最低需求）。建議優先下載 `mac-universal.dmg` 通用版，內含 Apple Silicon arm64 與 Intel x86_64 原生執行檔，不需安裝 Rosetta。也保留較小的 `mac-arm64.dmg` 與 `mac-x64.dmg`。
 
 ## 安裝與第一次啟動
@@ -12,7 +14,7 @@
 
 ## 更新與資料
 
-Mac 版使用免費手動更新：在「程式更新」檢查版本，下載對應晶片的安裝包，從選單列結束程式，再替換 Applications 裡的 app。不要刪除 `~/Library/Application Support/ce-answers`；這裡保存設定和加密回答紀錄。
+舊版／備援手動更新：在「程式更新」檢查版本，下載對應晶片的安裝包，從選單列結束程式，再替換 Applications 裡的 app。不要刪除 `~/Library/Application Support/ce-answers`；這裡保存設定和加密回答紀錄。
 
 金鑰和紀錄使用 macOS Keychain 所支援的系統加密。不同版本的 ad-hoc 簽章可能再次觸發 Keychain 授權，請勿選擇刪除或重設加密資料。Windows 的 DPAPI 加密檔不能直接複製到 Mac 使用。
 

@@ -5,6 +5,7 @@ directories:
 files:
   - dist/**/*
   - electron/**/*
+  - scripts/workspace-smoke.cjs
   - build/icon.png
   - package.json
 asar: true

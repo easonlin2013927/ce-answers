@@ -29,7 +29,7 @@ jobs:
         run: npx electron scripts/smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ce-answers-windows-v0.1.15
+          name: ce-answers-windows-v0.2.0
           path: |
             release/*.exe
             release/*.blockmap
@@ -42,9 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.1.15 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.2.0 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.15 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.1.15 · Windows & macOS" --notes "Fast answers enabled by default with supported low-thinking controls and measured capture/AI timings. Three-second target is not guaranteed or benchmarked. Delete all answer history and screenshots with confirmation. Windows and universal/native Mac packages."
+            gh release create v0.2.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.2.0 · Windows & macOS" --notes "Windows and Mac: region capture, quota cooldown, encrypted model verification cache, configurable desktop notifications, follow-up and practice, searchable favorites, measured model speed. Confirm before download and again before install. Mac verified ZIP replacement keeps the previous app. Older Mac versions need one manual upgrade. See docs/v0.2.0.md."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload v0.1.15 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber
+          gh release upload v0.2.0 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber

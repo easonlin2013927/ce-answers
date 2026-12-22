@@ -8,6 +8,7 @@
   "together":{"name":"Together AI","region":"美國","baseUrl":"https://api.together.ai/v1","format":"chat"},
   "fireworks":{"name":"Fireworks AI","region":"美國","baseUrl":"https://api.fireworks.ai/inference/v1","format":"chat"},
   "openrouter":{"name":"OpenRouter","region":"跨供應商平台","baseUrl":"https://openrouter.ai/api/v1","format":"chat"},
+  "freeai":{"name":"FreeAI（freeai.com）","region":"國際服務","baseUrl":"https://www.freeai.com/api/v1","format":"chat"},
   "qwen":{"name":"阿里雲 Qwen（國際）","region":"中國／新加坡端點","baseUrl":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1","format":"chat"},
   "qwen_cn":{"name":"阿里雲 Qwen（中國）","region":"中國端點","baseUrl":"https://dashscope.aliyuncs.com/compatible-mode/v1","format":"chat"},
   "zai":{"name":"Z.AI／GLM","region":"中國／國際端點","baseUrl":"https://api.z.ai/api/paas/v4","format":"chat"},

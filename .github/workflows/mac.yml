@@ -86,6 +86,6 @@ jobs:
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          gh release view v0.2.0 --repo "$REPO" || gh release create v0.2.0 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.2.0 · Windows & macOS" --notes "Windows and Mac: region capture, quota cooldown, encrypted model verification cache, configurable desktop notifications, follow-up and practice, searchable favorites, measured model speed. Confirm before download and again before install. Mac verified ZIP replacement keeps the previous app. Older Mac versions need one manual upgrade. See docs/v0.2.0.md."
+          gh release view v0.2.1 --repo "$REPO" || gh release create v0.2.1 --repo "$REPO" --target "$COMMIT" --title "ce-answers v0.2.1 · Windows & macOS" --notes "Add FreeAI (www.freeai.com) provider using its official OpenAI-compatible API. Prefer declared vision models and validate image requests before selection. Available on Windows and native/universal Mac. See docs/providers.md."
           sha256sum packages/*.zip | sed 's@  packages/@  @' > packages/SHA256SUMS
-          gh release upload v0.2.0 packages/*.dmg packages/*.zip packages/SHA256SUMS --repo "$REPO" --clobber
+          gh release upload v0.2.1 packages/*.dmg packages/*.zip packages/SHA256SUMS --repo "$REPO" --clobber

@@ -5,6 +5,7 @@ module.exports=async(win,app)=>{
  const until=async code=>{const start=Date.now();while(Date.now()-start<6000){if(await run(code))return;await wait(50);}throw new Error('Workspace UI timeout: '+code);};
  await run(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('偏好設定')).click()`);
  await until(`document.querySelector('select[aria-label="擷取方式"]')!==null`);
+ if(!await run(`Array.from(document.querySelector('select[aria-label="AI 供應商"]').options).some(o=>o.value==='freeai'&&o.textContent.includes('freeai.com'))`))throw new Error('FreeAI provider option missing');
  const old=(await run(`window.ce.call('getSettings')`)).data;
  const saved=await run(`window.ce.call('saveSettings',${JSON.stringify({...old,captureMode:'region',practiceMode:true,toastPosition:'top-left',toastFontSize:18,toastDuration:0})})`);if(!saved.ok)throw new Error('Workspace settings persistence failed');
  const read=(await run(`window.ce.call('getSettings')`)).data;if(read.captureMode!=='region'||!read.practiceMode||read.toastFontSize!==18)throw new Error('Workspace settings lost');

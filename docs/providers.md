@@ -1,6 +1,14 @@
 # 供應商與自架 AI
 
-本版提供 16 個連線選項，包含 OpenAI、Gemini、Claude、Mistral、Nebius、Groq、Together AI、Fireworks、OpenRouter、阿里雲 Qwen 國際／中國端點、Z.AI、Agnes AI，以及 Ollama、LM Studio 和自訂。並非涵蓋全世界每一家服務；其他 OpenAI 相容服務可透過自訂連線。
+本版提供 17 個連線選項，包含 OpenAI、Gemini、Claude、Mistral、Nebius、Groq、Together AI、Fireworks、OpenRouter、FreeAI、阿里雲 Qwen 國際／中國端點、Z.AI、Agnes AI，以及 Ollama、LM Studio 和自訂。並非涵蓋全世界每一家服務；其他 OpenAI 相容服務可透過自訂連線。
+
+## FreeAI（freeai.com）
+
+本版連接使用者指定的 **https://www.freeai.com/**，不是另一個 `free.ai` 服務。到 [Settings → API](https://www.freeai.com/settings/api) 建立 token，再在 ce-answers 選「FreeAI（freeai.com）」、貼上 token、按「抓取模型」、選擇通過圖片測試的模型並儲存。API Base URL 為 `https://www.freeai.com/api/v1`，使用 Bearer token、`GET /models` 及 `POST /chat/completions`。
+
+依官方模型清單中的 capabilities 優先驗證明確支援 vision 的候選，排除明確不支援 vision 與僅選擇工具的模型；未標示能力者仍需圖片請求驗證，不直接當作可用模型。既有 12 個候選／約 20 秒上限及 24 小時快取規則仍適用，清單顯示時間是驗證或快取時間，不保證之後可用。
+
+FreeAI 可能依容量將請求路由至不同底層模型，模型供應商會接收輸入，部分可能用於訓練；送出截圖前請查看其 [API 文件與隱私說明](https://www.freeai.com/docs)。此整合不承諾免費額度、容量、速度或圖片辨識品質。開發驗證使用模擬 API，未持有使用者 token 實測服務。
 
 ## 使用
 

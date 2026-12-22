@@ -124,7 +124,7 @@ async function listModels(input, fetchImpl = fetch, options = {}) {
           if (id && !/embedding|tts|image|video|robotics/i.test(id)) models.set(id, { id, name: model.displayName || id });
         }
       } else {
-        for (const model of data.data || []) if (typeof model.id === 'string' && (input.provider !== 'openai' || /^(gpt-|o[134](?:-|$)|chatgpt-)/.test(model.id)) && !/audio|realtime|transcribe|tts|embedding|rerank|image-|video|flux/i.test(model.id) && (input.provider!=='openai' || !/instruct|search/i.test(model.id))) models.set(model.id, { id: model.id, name: model.display_name || model.id });
+        for (const model of data.data || []) if (typeof model.id === 'string' && (input.provider !== 'openai' || /^(gpt-|o[134](?:-|$)|chatgpt-)/.test(model.id)) && !/audio|realtime|transcribe|tts|embedding|rerank|image-|video|flux/i.test(model.id) && (input.provider!=='openai' || !/instruct|search/i.test(model.id)) && (input.provider!=='freeai'||(model.capabilities?.vision!==false&&!model.capabilities?.tool_selection_only))) models.set(model.id, { id: model.id, name: model.display_name || model.name || model.id,vision:model.capabilities?.vision===true });
       }
       const token = input.provider === 'gemini' ? data.nextPageToken : input.provider === 'claude' && data.has_more ? data.last_id : null;
       if (!token) break;
@@ -132,7 +132,8 @@ async function listModels(input, fetchImpl = fetch, options = {}) {
     }
     if(!models.size && PROVIDERS[input.provider].fallbackModels)return PROVIDERS[input.provider].fallbackModels.map(id=>({id,name:id}));
     if (!models.size) throw new ProviderError('此金鑰沒有可列出的解題模型，請確認供應商帳戶與模型權限。');
-    return [...models.values()].map(model => ({ id: model.id, name: (input.key ? String(model.name).split(input.key).join('[已隱藏憑證]') : String(model.name)).slice(0, 160) }));
+    const entries=[...models.values()];if(input.provider==='freeai')entries.sort((a,b)=>Number(!!b.vision)-Number(!!a.vision));
+    return entries.map(model => ({ id: model.id, name: (input.key ? String(model.name).split(input.key).join('[已隱藏憑證]') : String(model.name)).slice(0, 160) }));
   } catch (error) {
     if (error instanceof ProviderError) throw error;
     throw new ProviderError(controller.signal.aborted ? '抓取模型逾時，請稍後重試。' : '無法抓取模型，請檢查網路連線。');

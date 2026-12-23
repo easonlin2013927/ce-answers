@@ -1,5 +1,11 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const {EventEmitter}=require('node:events');
 const {AnswerToast}=require('../electron/answer-toast.cjs');
+
+test('native notification window failure reports fallback instead of throwing away the answer',()=>{
+ const failures=[];class Window{constructor(){throw new Error('native window unavailable');}}
+ const toast=new AnswerToast({BrowserWindow:Window,ipcMain:new EventEmitter(),screen:{getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1000,height:800}})}},()=>{},message=>failures.push(message));
+ assert.doesNotThrow(()=>toast.show('答案','答案：5'));assert.equal(failures.length,1);assert.equal(toast.window,null);
+});
 test('answer toast shows without focus and rejects messages from foreign windows',()=>{
  class Window extends EventEmitter{constructor(options){super();this.options=options;this.webContents=new EventEmitter();this.webContents.mainFrame={};this.webContents.send=()=>{};this.webContents.setWindowOpenHandler=()=>{};}loadFile(){}showInactive(){this.shown=true;}setVisibleOnAllWorkspaces(){}isDestroyed(){return !!this.closed;}close(){this.closed=true;this.emit('closed');}}
  const ipc=new EventEmitter();let opens=0;const toast=new AnswerToast({BrowserWindow:Window,ipcMain:ipc,screen:{getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1440,height:900}})}},()=>opens++);

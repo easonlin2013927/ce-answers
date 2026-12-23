@@ -20,8 +20,12 @@ module.exports=(window,app)=>{
    phase('permission controls');
    await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.includes('偏好設定')).click()`);
    await new Promise(resolve=>setTimeout(resolve,300));
-   const permissionPanel=await window.webContents.executeJavaScript(`document.querySelector('[data-screen-permissions]')!==null && Array.from(document.querySelectorAll('[data-screen-permissions] button')).length===3`);
+   const permissionPanel=await window.webContents.executeJavaScript(`document.querySelector('[data-screen-permissions]')!==null && Array.from(document.querySelectorAll('[data-screen-permissions] button')).length>=6`);
    if(!permissionPanel)throw new Error('Mac permission controls missing');
+   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[data-screen-permissions] button')).find(b=>b.textContent.includes('顯示診斷資訊')).click()`);
+   await new Promise(resolve=>setTimeout(resolve,150));
+   const diagnostics=await window.webContents.executeJavaScript(`document.querySelector('[data-screen-permissions] pre')?.textContent||''`);
+   if(!diagnostics.includes('screenPermission')||!diagnostics.includes('lastCaptureTest')||diagnostics.includes('apiKey'))throw new Error('Safe Mac diagnostic controls missing');
    phase('desktop notification');
    await window.webContents.executeJavaScript(`window.ce.call('testNotification')`);
    const {BrowserWindow}=require('electron');const toast=BrowserWindow.getAllWindows().find(w=>w!==window && w.webContents.getURL().includes('answer-toast.html')) || BrowserWindow.getAllWindows().find(w=>w!==window);
@@ -33,6 +37,7 @@ module.exports=(window,app)=>{
    await toast.webContents.executeJavaScript(`window.ce.toastAction('dismiss')`);
    await new Promise(resolve=>setTimeout(resolve,100));
    if(!toast.isDestroyed())throw new Error('Mac answer notification cannot be dismissed');
+   phase('workspace settings, history and region selection');
    await require('../scripts/workspace-smoke.cjs')(window,app);
    result.desktopNotification=true;result.permissionControls=true;result.workspace=true;
    fs.mkdirSync('release',{recursive:true});fs.writeFileSync('release/mac-smoke-'+process.arch+'.json',JSON.stringify(result,null,2));

@@ -3,7 +3,7 @@ const path = require('node:path');
 const { shell, systemPreferences }=require('electron');
 const isMac=process.platform==='darwin';
 const {menuBarImage}=require('./mac-platform.cjs');
-const { SettingsStore } = require('./settings.cjs');
+const { SettingsStore,validateSettings } = require('./settings.cjs');
 const { answerImage, testConnection, listModels } = require('./providers.cjs');
 const { verifiedModels } = require('./model-verification.cjs');
 const { ShortcutManager } = require('./shortcut.cjs');
@@ -12,6 +12,9 @@ const {HistoryStore}=require('./history.cjs');
 let history;
 const {AnswerToast}=require('./answer-toast.cjs');
 const {requestScreenPermission}=require('./screen-permission.cjs');
+const {ScreenCapture}=require('./screen-capture.cjs');
+const screenCapture=new ScreenCapture({platform:process.platform,status:()=>systemPreferences.getMediaAccessStatus('screen'),sources:options=>desktopCapturer.getSources(options)});
+let lastCaptureTest=null;
 const {RequestGuard}=require('./request-guard.cjs');
 const {VerificationCache}=require('./verification-cache.cjs');
 const {selectRegion}=require('./selection.cjs');
@@ -41,7 +44,7 @@ app.whenReady().then(() => {
   const installUpdate=async()=>{if(busy||modelJob)throw new Error('請等待目前解題或模型驗證完成，再安裝更新。');await updates.install();};
   const prompts=new UpdatePrompts({dialog:require('electron').dialog,enabled:()=>store.settings.autoCheckUpdates,download:()=>updates.download(),install:installUpdate,onError:error=>{show();win.webContents.send('ce:answer',{error:error.message});}});
   const updateChanged=state=>{if(!win.isDestroyed())win.webContents.send('ce:update',state);prompts.changed(state);};
-  if(isMac){const {MacUpdates}=require('./mac-updates.cjs');updates=new MacUpdates(app.getVersion(),updateChanged,{onQuit:()=>{quitting=true;app.quit();}});}
+  if(isMac){const {MacUpdates}=require('./mac-updates.cjs');updates=new MacUpdates(app.getVersion(),updateChanged,{arch:app.runningUnderARM64Translation?'arm64':process.arch,onQuit:()=>{quitting=true;app.quit();}});}
   else {
     const {autoUpdater}=require('electron-updater');
     autoUpdater.setFeedURL({provider:'generic',url:'https://github.com/easonlin2013927/ce-answers/releases/latest/download/',timeout:5000});
@@ -66,7 +69,22 @@ app.whenReady().then(() => {
     if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return { ok: false, error: '無效的來源。' };
     try {
       if(method==='getScreenPermission')return {ok:true,data:isMac?systemPreferences.getMediaAccessStatus('screen'):'granted'};
-      if(method==='requestScreenPermission')return {ok:true,data:isMac?await requestScreenPermission({status:()=>systemPreferences.getMediaAccessStatus('screen'),capture:()=>desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:1,height:1}}),openSettings:()=>shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')}):{status:'granted'}};
+      if(method==='requestScreenPermission')return {ok:true,data:isMac?await requestScreenPermission({status:()=>systemPreferences.getMediaAccessStatus('screen'),capture:()=>screenCapture.capture(screen.getDisplayNearestPoint(screen.getCursorScreenPoint())),openSettings:()=>shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')}):{status:'granted'}};
+      if(method==='testScreenCapture'){
+        if(busy||modelJob)throw new Error('請等待目前的請求完成，再執行截圖測試。');
+        busy=true;
+        try{const image=await screenCapture.capture(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()));const size=image.getSize();lastCaptureTest={ok:true,at:new Date().toISOString(),...size};return {ok:true,data:size};}
+        catch(error){lastCaptureTest={ok:false,at:new Date().toISOString(),code:error.code||'CAPTURE_FAILED'};throw error;}
+        finally{busy=false;}
+      }
+      if(method==='getDiagnostics'){
+        const location=process.execPath.includes('/AppTranslocation/')?'AppTranslocation':process.execPath.startsWith('/Volumes/')?'DMG':process.execPath.includes('/Applications/')?'Applications':'other';
+        return {ok:true,data:{version:app.getVersion(),platform:process.platform,arch:process.arch,translated:!!app.runningUnderARM64Translation,osRelease:require('node:os').release(),packaged:app.isPackaged,location,screenPermission:isMac?systemPreferences.getMediaAccessStatus('screen'):'granted',encryptionAvailable:safeStorage.isEncryptionAvailable(),keyReadable:!!store.getKey(store.settings.provider),shortcutRegistered:!!shortcuts.current,lastCaptureTest}};
+      }
+      if(method==='restartApp'){
+        if(busy||modelJob||['downloading','installing'].includes(updates.state.status))throw new Error('請等待目前的操作完成，再重新啟動程式。');
+        app.relaunch();quitting=true;app.quit();return {ok:true};
+      }
       if(method==='openScreenPermission'){if(isMac)await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');return {ok:true};}
       if(method==='openProjectLink'){
         const links={project:'https://github.com/easonlin2013927/ce-answers',issues:'https://github.com/easonlin2013927/ce-answers/issues/new?template=bug_report.yml&version='+encodeURIComponent(app.getVersion()),feedback:'https://github.com/easonlin2013927/ce-answers/issues/new/choose',releases:'https://github.com/easonlin2013927/ce-answers/releases/latest'};
@@ -105,9 +123,10 @@ app.whenReady().then(() => {
       if (method === 'installUpdate') {await installUpdate();return {ok:true};}
       if (method === 'saveSettings') {
         if(isMac && input.setupComplete && !store.settings.setupComplete && systemPreferences.getMediaAccessStatus('screen')!=='granted')throw new Error('請先允許 Mac 螢幕錄製權限，再完成設定。');
-        const result = shortcuts.change(input.shortcut, () => store.save(input));
-        app.setLoginItemSettings({ openAtLogin: result.autoLaunch });
-        return { ok: true, data: result };
+        const previous=store.settings.autoLaunch,settings=validateSettings(input);let loginChanged=false,warning='';
+        if(settings.autoLaunch!==previous){try{app.setLoginItemSettings({openAtLogin:settings.autoLaunch});loginChanged=true;}catch{settings.autoLaunch=previous;warning='其他設定已保存，但系統拒絕變更登入時啟動。請在系統登入項目設定檢查 ce-answers。';}}
+        try{const result=shortcuts.change(settings.shortcut,()=>store.save({...input,...settings}));return {ok:true,data:{...result,warning:warning||result.warning}};}
+        catch(error){if(loginChanged){try{app.setLoginItemSettings({openAtLogin:previous});}catch{}}throw error;}
       }
       if (method === 'checkShortcut') return { ok: true, data: shortcuts.check(input) };
       if (method === 'listModels') {
@@ -128,7 +147,7 @@ app.whenReady().then(() => {
       if (method === 'solve') { void solve(); return { ok: true }; }
       if (method === 'testNotification') { notify('ce-answers 通知測試', '通知正常。按 Ctrl+Enter 即可開始解題。'); return { ok: true }; }
       return { ok: false, error: '不支援的操作。' };
-    } catch (error) { return { ok: false, error: error.message,retryAfterMs:error.retryAfterMs }; }
+    } catch (error) { return { ok: false, error: error.message,code:error.code,retryAfterMs:error.retryAfterMs }; }
   });
   if(isMac && process.env.CE_MAC_SMOKE==='1' && process.env.CI==='true')require('./mac-smoke.cjs')(win,app);
 });
@@ -140,7 +159,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, '../dist/index.html'));
   win.on('close', event => { if (!quitting) { event.preventDefault(); win.hide(); } });
 }
-function show() { if (win) { win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { openHistory: true }); } }
+function show() { if (win&&!win.isDestroyed()) { if(win.isMinimized?.())win.restore();win.show(); win.focus(); if (lastAnswer) win.webContents.send('ce:answer', { openHistory: true }); } }
 function notify(title, body) {
   answerToast.show(title,body,store.settings);
 }
@@ -154,27 +173,29 @@ async function solve() {
   activity?.start('正在擷取螢幕');
   win?.webContents.send('ce:answer', { busy: true });
   try {
-    if(isMac && ['denied','restricted'].includes(systemPreferences.getMediaAccessStatus('screen')))throw new Error('請先至系統設定 → 隱私權與安全性 → 螢幕錄製，允許 ce-answers。授權後結束並重新開啟程式。');
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1920, height: 1080 }, fetchWindowIcons: false });
-    if(isMac && systemPreferences.getMediaAccessStatus('screen')!=='granted')throw new Error('螢幕錄製權限尚未啟用。請在系統設定允許 ce-answers，並結束後重新開啟程式。');
-    const source = sources.find(s => s.display_id === String(display.id)) || (sources.length === 1 ? sources[0] : null);
-    if (!source || source.thumbnail.isEmpty()) throw new Error('無法擷取此螢幕，請重新開啟程式後重試。');
-    activity?.phase('AI 正在解題，請稍候');
-    const image=requestSettings.captureMode==='region'?await selectRegion(require('electron'),display,source.thumbnail):source.thumbnail;
+    const thumbnail=await screenCapture.capture(display);
+    activity?.phase(requestSettings.captureMode==='region'?'等待框選題目':'AI 正在解題，請稍候');
+    const image=requestSettings.captureMode==='region'?await selectRegion(require('electron'),display,thumbnail):thumbnail;
     if(!image)return;
+    activity?.phase('AI 正在解題，請稍候');
     const capturedImage=image.toJPEG(80).toString('base64');
     const captured=performance.now();
     const request={...requestSettings,key:store.getKey(requestSettings.provider),image:capturedImage,mode:requestSettings.practiceMode?'hint':undefined};
     lastAnswer = await guard.run(request,()=>answerImage(request,undefined,{timeoutMs:30000}));
     const answered=performance.now();
     const timings={captureMs:Math.round(captured-started),aiMs:Math.round(answered-captured),totalMs:Math.round(answered-started)};
-    notify(`ce-answers · 答案已準備好（${(timings.totalMs/1000).toFixed(1)} 秒）`, lastAnswer);
     let unsaved=false;
     try{history.add({answer:lastAnswer,provider:requestSettings.provider,model:requestSettings.model,image:capturedImage,timings,kind:requestSettings.practiceMode?'hint':'answer'});}catch{unsaved=true;}
+    notify(`ce-answers · 答案已準備好（${(timings.totalMs/1000).toFixed(1)} 秒）`, lastAnswer);
     activity?.stop(unsaved?'回答已取得，但紀錄保存失敗':'答案已完成');
     win?.webContents.send('ce:answer', { text: lastAnswer,unsaved,...(unsaved?{error:'回答已取得，但無法保存紀錄。請檢查磁碟與 系統加密服務，並先複製此回答。'}:{}) });
-  } catch (error) { activity?.stop('解題失敗，請查看通知'); win?.webContents.send('ce:answer', { error: error.message }); notify('ce-answers · 請再試一次', error.message); }
+  } catch (error) {
+    activity?.stop('解題失敗，請查看通知');
+    if(isMac&&(error.code==='SCREEN_PERMISSION'||error.code?.startsWith('CAPTURE_'))){lastCaptureTest={ok:false,at:new Date().toISOString(),code:error.code};show();win?.webContents.send('ce:answer',{error:error.message,openPermissions:true});}
+    else win?.webContents.send('ce:answer', { error: error.message });
+    notify('ce-answers · 操作失敗', error.message);
+  }
   finally { busy = false;activity?.stop(); win?.webContents.send('ce:answer', { busy: false }); }
 }
 app.on('before-quit', () => { quitting = true;clearInterval(updateTimer);clearTimeout(checkTimer); answerToast?.dismiss(); activity?.stop(); });

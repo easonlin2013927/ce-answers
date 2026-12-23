@@ -29,3 +29,7 @@ test('custom endpoint rejects credentials, non-http protocols and unacknowledged
  for(const url of ['file:///test','https://key@example.com/v1','https://example.com/v1?key=test','http://example.com/v1'])assert.throws(()=>baseUrl({provider:'custom',baseUrl:url}));
  assert.equal(baseUrl({provider:'custom',baseUrl:'http://192.168.1.8:8000/v1/'}),'http://192.168.1.8:8000/v1');
 });
+test('public DNS names beginning with private IP digits still require explicit HTTP consent',()=>{
+ const {baseUrl}=require('../electron/provider-config.cjs');
+ for(const host of ['10.attacker.example','127.attacker.example','192.168.attacker.example','172.16.attacker.example'])assert.throws(()=>baseUrl({provider:'custom',baseUrl:`http://${host}/v1`}),/HTTPS/);
+});

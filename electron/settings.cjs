@@ -47,7 +47,8 @@ class SettingsStore {
   }
   getPublic() {
     const keyStatus = Object.fromEntries(Object.keys(PROVIDERS).map(p => [p, Boolean(this.getKey(p))]));
-    return { ...this.settings, hasKey: keyStatus[this.settings.provider], keyStatus, warning: this.warning };
+    const unreadable=this.keys[this.settings.provider]&&!keyStatus[this.settings.provider];
+    return { ...this.settings, hasKey: keyStatus[this.settings.provider], keyStatus, warning: this.warning || (unreadable?'已保存的 API 金鑰目前無法解密。請允許系統 Keychain 存取，或重新輸入此供應商的金鑰；原有加密資料仍保留。':'') };
   }
   save(input) {
     const settings = validateSettings(input);
@@ -61,6 +62,7 @@ class SettingsStore {
     }
     if (input.removeKey === true) delete keys[settings.provider];
     if (settings.setupComplete && !keys[settings.provider] && !PROVIDERS[settings.provider].optionalKey) throw new Error('請先填寫此供應商的 API key。');
+    if(settings.setupComplete&&keys[settings.provider]){try{if(!this.crypto.isEncryptionAvailable()||!this.crypto.decryptString(Buffer.from(keys[settings.provider],'base64')).trim())throw new Error();}catch{throw new Error('已保存的 API 金鑰無法解密。請允許系統 Keychain 存取或重新輸入金鑰，原有資料尚未變更。');}}
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const temp = this.file + '.tmp';
     try {

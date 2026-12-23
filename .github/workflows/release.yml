@@ -29,7 +29,7 @@ jobs:
         run: npx electron scripts/smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ce-answers-windows-v0.2.1
+          name: ce-answers-windows-v0.2.2
           path: |
             release/*.exe
             release/*.blockmap
@@ -42,9 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.2.1 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.2.2 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.2.1 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.2.1 · Windows & macOS" --notes "Add FreeAI (www.freeai.com) provider using its official OpenAI-compatible API. Prefer declared vision models and validate image requests before selection. Available on Windows and native/universal Mac. See docs/providers.md."
+            gh release create v0.2.2 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ce-answers v0.2.2 · Windows & macOS" --notes "Fix Mac permission recovery, local capture diagnostics, capture and selection hangs, notification fallback, login-item save failures, unreadable Keychain credentials, Rosetta update architecture and custom HTTP validation. See docs/v0.2.2-audit.md for verification scope and remaining macOS signing limitations."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload v0.2.1 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber
+          gh release upload v0.2.2 release/*.exe release/*.blockmap release/latest.yml --repo "${{ github.repository }}" --clobber

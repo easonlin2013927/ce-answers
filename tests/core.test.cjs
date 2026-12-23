@@ -145,3 +145,14 @@ test('unavailable encryption fails closed and unsuccessful writes keep old setti
     assert.equal(store.getPublic().hasKey, false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('unreadable saved credentials are preserved and cannot pass setup as usable',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ce-keychain-test-'));let locked=false;
+ const crypto={isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>{if(locked)throw new Error('Keychain denied');return b.toString();}};
+ try{
+  const file=path.join(dir,'settings.json'),store=new SettingsStore(file,crypto);store.save({...DEFAULTS,apiKey:'old-key',consent:true,setupComplete:true});const before=fs.readFileSync(file,'utf8');locked=true;
+  const reopened=new SettingsStore(file,crypto);assert.equal(reopened.getPublic().hasKey,false);assert.match(reopened.getPublic().warning,/金鑰|Keychain/);
+  assert.throws(()=>reopened.save({...reopened.settings,toastFontSize:18}),/金鑰|Keychain/);assert.equal(fs.readFileSync(file,'utf8'),before);
+  locked=false;assert.equal(reopened.getKey('openai'),'old-key');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
